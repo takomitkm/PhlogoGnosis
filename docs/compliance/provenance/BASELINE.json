@@ -1,0 +1,93 @@
+{
+  "record_type": "phase-a-baseline",
+  "created_at": "2026-12-11T11:52:29.442687+00:00",
+  "target": {
+    "url": "https://github.com/takomitkm/PhlogoGnosis",
+    "metadata": {
+      "created_at": "2026-12-11T11:32:51Z",
+      "pushed_at": "2026-12-11T11:32:53Z",
+      "archived": false,
+      "fork": false,
+      "license": null,
+      "default_branch": "main",
+      "size": 0,
+      "visibility": "public"
+    },
+    "local_clone": "S:\\apps\\llm\\agentwork\\.tmp\\phlogognosis-rebuild-20261211\\target",
+    "head": null,
+    "branch": null,
+    "remote": "https://github.com/takomitkm/PhlogoGnosis.git",
+    "working_tree_status": "clean/unborn (empty repository)",
+    "history": "empty; no commits, branches with commits, or tags",
+    "notes": "Target is empty; no existing new-project work to preserve."
+  },
+  "archive": {
+    "url": "https://github.com/takomitkm/PhlogoGnosis-archive",
+    "metadata": {
+      "created_at": "2026-11-09T00:39:13Z",
+      "pushed_at": "2026-12-11T11:37:59Z",
+      "archived": true,
+      "fork": true,
+      "parent": "openpaily/paily-core",
+      "license": "AGPL-3.0",
+      "default_branch": "main",
+      "size": 2726,
+      "visibility": "public"
+    },
+    "head": "b6d955a7996ce09e80ad7994a093b0ec9ca41de0",
+    "head_author": "tkm <takomitkm@outlook.com>",
+    "head_committer": "GitHub <noreply@github.com>",
+    "head_parent": "117592809cb9b93e957d944096bd85603bde82b9",
+    "refs": {
+      "refs/heads/main": "b6d955a7996ce09e80ad7994a093b0ec9ca41de0",
+      "refs/heads/archive": "24dcf507caceb79bea0ce548a8afde778a73aa68",
+      "refs/heads/rust-core": "97a7bcd87f267118c19d88c228d74189a0f7c140"
+    },
+    "tags": [],
+    "bundle": "S:\\apps\\llm\\agentwork\\.tmp\\phlogognosis-rebuild-20261211\\archive-full.bundle",
+    "bundle_sha256": "2eb0dea52ba9f41fbaac2802b60069da9d3c3873713b57466da4e243701ec7da",
+    "notes": "Frozen immutable archive; used only as evidence. No modifications performed."
+  },
+  "audit": {
+    "baseline_head": "117592809cb9b93e957d944096bd85603bde82b9",
+    "baseline_matches_archive_head_parent": true,
+    "audit_reports_path": "S:\\apps\\llm\\agentwork\\PhlogoGnosis\\docs\\compliance\\provenance",
+    "audit_report_sha256": {
+      "01-SCOPE-AND-METHOD.md": "ba5b2d5fba85f682361f956139ebccbd5e01fd7d67a05171e01f1c2269f8880f",
+      "02-REPOSITORY-LINEAGE.md": "4ad8349aaad8f860cf9e0466f194ff3f0160db64047c862ad8f99dbbfcea8e83",
+      "03-FILE-PROVENANCE.csv": "d9b5b108f97b57b1341992b40e20a4361e37db688ba11cd0ff9a6a5c1b7aa651",
+      "04-SIMILARITY-AND-COPYING-FINDINGS.md": "99a86ed76f9e45add4bd671bb6606f84705d5a9d81737da27b752a1249a0d7b7",
+      "05-LICENSE-INVENTORY.md": "ffc57cd4b76c576d80d20f5568c7bc917c746d2e8cf9e07edf702bf90e69c86b",
+      "06-THIRD-PARTY-AND-CONTRIBUTOR-AUDIT.md": "049e5261a58505dfbccee42d407fea54124bd1a7b8f047460a740ccc75f3ade6",
+      "07-RELICENSING-ASSESSMENT.md": "cfa9ab92cea36424ac97e772e8d95efb0828282a58988eb38e96591e2352d97e",
+      "08-EVIDENCE-INDEX.md": "92958ed9c88f9cd15af766bbf54dd79c08becae9bff7ff056c0af9a11e1d3ec0",
+      "README.md": "102204155c790ad612d303269397011628d306be25b416fb5f2b5f19861fbc20"
+    },
+    "raw_evidence_path": "S:\\apps\\llm\\agentwork\\.tmp\\phlogognosis-provenance-audit-117592809\\raw",
+    "raw_evidence_sha256": {
+      "file-provenance.csv": "d9b5b108f97b57b1341992b40e20a4361e37db688ba11cd0ff9a6a5c1b7aa651",
+      "file-inventory.csv": "10b8f3a1e0c8b484e93fa48ccb03463505ab6b0768bd5192d34325dcb21e11d0",
+      "baseline.txt": "638c7fec160b6a334d7d9a12e2b66021dc74030ba11ed98bec55305e103daaf9",
+      "git-log-all.tsv": "820cb2a6587cbb5133615937f5c14aa8ee2aea3bffd6a7c89b16307bc1cf9481"
+    },
+    "key_finding": "FAIL: AGPL-derived scoring port, adapted upstream docs, near-verbatim OpenAPI spec, and OPaimon rights questions in the old snapshot."
+  },
+  "contributors": {
+    "takomitkm": {
+      "role": "implementation",
+      "verified_git_email": "takomitkm@outlook.com",
+      "github_login": "takomitkm"
+    },
+    "OPaimon": {
+      "role": "documentation",
+      "github_login": "OPaimon",
+      "historical_commit": "43857cfdcccb5eecc26a6b17cd029fb5d1e2f958",
+      "new_doc_approval": "BLOCKED: no explicit review/authorization yet"
+    }
+  },
+  "environment": {
+    "git_user_name": "takomitkm",
+    "git_user_email": "takomitkm@outlook.com",
+    "go": "go1.26.8 linux/amd64 in WSL Ubuntu (verified in previous audit)"
+  }
+}
