@@ -30,6 +30,9 @@ testing/mptcp, testing/multihop, testing/netem, testing/pmtu, testing/stun.
 ## Structural checks
 
 - No `LICENSE` file in the target.
+Manifest hash check: 102 exact-retained files matched byte-for-byte; three files are recorded as
+`retain_with_integrity_patch` because small integration-only edits were made
+(`.github/workflows/go-verify.yml`, `selection/decision.go`, `selection/decision_test.go`).
 - No `docs/archive/**` or `docs/refactor/**` from the old tree.
 - No `observability/redact/**` directory.
 - No `scoring/engine.go` or `scoring/engine_test.go`.
