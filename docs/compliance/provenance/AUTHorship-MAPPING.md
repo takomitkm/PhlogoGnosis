@@ -29,10 +29,11 @@ does not make legal ownership conclusions based solely on Git metadata.
 
 ## New reconstructed stages
 
-1. **Documentation stage — BLOCKED for attribution.** The new README and `docs/*.md` files in this
-   workspace were drafted from the retained implementation. They are prepared as pending patches
-   (`patches/docs-pending-opaimon-review.tar.gz`) and are **not attributed to OPaimon** because
-   OPaimon has not reviewed or approved them.
+1. **Documentation stage — BLOCKED for OPaimon attribution.** The new README and `docs/*.md`
+   files were drafted from the retained implementation and committed in the initial documentation
+   commit under takomitkm's verified identity. They are **not attributed to OPaimon** because
+   OPaimon has not reviewed or approved them. A separate patch bundle is kept outside the
+   repository for OPaimon review (`patches/docs-pending-opaimon-review.tar.gz`).
 2. **Implementation stage — ready as takomitkm.** Retained implementation files and two minimal
    independent replacements (`scoring/result.go`, `observability/observability.go`) are staged for
    a truthful takomitkm commit using the configured identity `takomitkm <takomitkm@outlook.com>`.
