@@ -73,6 +73,18 @@ jobs:
             goamd64: v3
             cgo: '0'
             kind: cli
+          - name: windows-arm64
+            goos: windows
+            goarch: arm64
+            goamd64: ''
+            cgo: '0'
+            kind: cli
+          - name: android-arm64
+            goos: android
+            goarch: arm64
+            goamd64: ''
+            cgo: '0'
+            kind: cli
           - name: darwin-amd64-v1
             goos: darwin
             goarch: amd64
@@ -162,11 +174,15 @@ jobs:
       - name: Verify raw assets
         run: |
           test -s release-manifest.txt
-          test "$(find release-artifacts -maxdepth 1 -type f | wc -l)" -ge 25
+          test "$(find release-artifacts -maxdepth 1 -type f | wc -l)" -ge 29
           test -f release-artifacts/libphlogognosis.so
           test -f release-artifacts/libphlogognosis.h
           test -f release-artifacts/phlogognosis-agent-linux-amd64-v1
           test -f release-artifacts/phlogognosis-demo-windows-amd64-v1.exe
+          test -f release-artifacts/phlogognosis-agent-windows-arm64.exe
+          test -f release-artifacts/phlogognosis-demo-windows-arm64.exe
+          test -f release-artifacts/phlogognosis-agent-android-arm64
+          test -f release-artifacts/phlogognosis-demo-android-arm64
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -174,6 +190,7 @@ jobs:
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file docs/RELEASE-DESCRIPTION.md
           else
-            gh release create "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+            gh release create "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file docs/RELEASE-DESCRIPTION.md
           fi

@@ -57,6 +57,8 @@ Published CLI targets:
 | Windows amd64 | v1, v2, v3 | raw `.exe` executables |
 | macOS amd64 | v1, v2, v3 | raw executables |
 | macOS arm64 | base | raw executables |
+| Windows arm64 | base | raw `.exe` executables |
+| Android arm64 | base | raw executables |
 
 Each CLI target publishes two files:
 
