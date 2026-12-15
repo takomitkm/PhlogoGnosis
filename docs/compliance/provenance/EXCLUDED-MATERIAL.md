@@ -33,8 +33,10 @@ secret-field-detection design.
 
 ## Upstream-derived and OPaimon-affected documentation
 
-All old `README.md` and `docs/**` content was excluded and replaced by newly drafted docs pending
-OPaimon review. Specific blocked categories:
+All old `README.md` and `docs/**` content was excluded and replaced by newly drafted docs. After
+PR #1, OPaimon approved the license proposal and explicitly authorized use of their documentation
+identity; the rewritten docs are now attributed in the follow-up documentation commit. Specific
+blocked categories from the old tree:
 
 - `docs/archive/legacy-product/*.md` — adapted upstream documentation.
 - `docs/archive/legacy-product/openapi/spec.yaml` — near-verbatim upstream OpenAPI copy.
