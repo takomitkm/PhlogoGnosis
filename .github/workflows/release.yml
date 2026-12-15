@@ -132,6 +132,10 @@ jobs:
           cache: true
       - name: Build c-shared artifact
         env:
+          GOOS: linux
+          GOARCH: amd64
+          GOAMD64: v1
+          CGO_ENABLED: '1'
           TARGET_NAME: c-shared-linux-amd64-v1
         run: bash scripts/build-release-target.sh cshared
       - name: Upload build artifact
