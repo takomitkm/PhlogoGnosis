@@ -23,14 +23,6 @@ env:
   GOFLAGS: -mod=mod
 
 jobs:
-  verify-tag:
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Confirm tag points to a commit on main history
-        run: echo "Tag push detected; release workflow will use the tagged commit."
-
   build:
     name: build ${{ matrix.name }}
     runs-on: ubuntu-latest
