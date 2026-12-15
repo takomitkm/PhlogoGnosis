@@ -158,9 +158,10 @@ jobs:
       - name: Verify manifest
         run: |
           test -s release-manifest.txt
-          grep -q 'phlogognosis-agent' release-manifest.txt
-          grep -q 'phlogognosis-demo' release-manifest.txt
-          grep -q 'SHA256SUMS' release-manifest.txt
+          test "$(find release-artifacts -maxdepth 1 -type f | wc -l)" -ge 38
+          grep -q 'SHA256SUMS-ALL' release-manifest.txt
+          grep -q 'libphlogognosis.so' release-manifest.txt
+          grep -q 'phlogognosis-v0.1.0-reconstructed-linux-amd64-v1.tar.gz' release-manifest.txt || grep -q 'linux-amd64-v1.tar.gz' release-manifest.txt
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
