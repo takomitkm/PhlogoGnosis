@@ -40,8 +40,16 @@ jobs:
         run: go test -race ./...
       - name: adapter integration
         run: go test ./adapters/... -race -v
-      - name: ewma golden fixture
+      - name: scoring test suite
         run: go test ./scoring -v
+      - name: c-shared build check (linux/amd64)
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          mkdir -p build-check
+          go build -buildmode=c-shared -o build-check/libphlogognosis.so ./cbindings
+          test -f build-check/libphlogognosis.h
+          nm -D build-check/libphlogognosis.so | grep -q ' T phlogo_version$'
       - name: go benchmark smoke
         run: go test -run '^$' -bench . -benchtime=1x ./...
       - name: go fuzz smoke

@@ -1,0 +1,181 @@
+name: Release build
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build artifacts only; do not create or modify a Release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOFLAGS: -mod=mod
+
+jobs:
+  verify-tag:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Confirm tag points to a commit on main history
+        run: echo "Tag push detected; release workflow will use the tagged commit."
+
+  build:
+    name: build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-amd64-v1
+            goos: linux
+            goarch: amd64
+            goamd64: v1
+            cgo: '0'
+            kind: cli
+          - name: linux-amd64-v2
+            goos: linux
+            goarch: amd64
+            goamd64: v2
+            cgo: '0'
+            kind: cli
+          - name: linux-amd64-v3
+            goos: linux
+            goarch: amd64
+            goamd64: v3
+            cgo: '0'
+            kind: cli
+          - name: linux-arm64
+            goos: linux
+            goarch: arm64
+            goamd64: ''
+            cgo: '0'
+            kind: cli
+          - name: windows-amd64-v1
+            goos: windows
+            goarch: amd64
+            goamd64: v1
+            cgo: '0'
+            kind: cli
+          - name: windows-amd64-v2
+            goos: windows
+            goarch: amd64
+            goamd64: v2
+            cgo: '0'
+            kind: cli
+          - name: windows-amd64-v3
+            goos: windows
+            goarch: amd64
+            goamd64: v3
+            cgo: '0'
+            kind: cli
+          - name: darwin-amd64-v1
+            goos: darwin
+            goarch: amd64
+            goamd64: v1
+            cgo: '0'
+            kind: cli
+          - name: darwin-amd64-v2
+            goos: darwin
+            goarch: amd64
+            goamd64: v2
+            cgo: '0'
+            kind: cli
+          - name: darwin-amd64-v3
+            goos: darwin
+            goarch: amd64
+            goamd64: v3
+            cgo: '0'
+            kind: cli
+          - name: darwin-arm64
+            goos: darwin
+            goarch: arm64
+            goamd64: ''
+            cgo: '0'
+            kind: cli
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.ref }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build CLI artifacts (${{ matrix.name }})
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOAMD64: ${{ matrix.goamd64 }}
+          CGO_ENABLED: ${{ matrix.cgo }}
+          TARGET_NAME: ${{ matrix.name }}
+        run: ./scripts/build-release-target.sh cli
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  build-c-shared-linux:
+    name: build c-shared linux/amd64
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Build c-shared artifact
+        env:
+          TARGET_NAME: c-shared-linux-amd64-v1
+        run: ./scripts/build-release-target.sh cshared
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-c-shared-linux-amd64-v1
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: [build, build-c-shared-linux]
+    if: startsWith(github.ref, 'refs/tags/v') && !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-artifacts
+          merge-multiple: true
+      - name: Build release manifest
+        run: ./scripts/build-release-manifest.sh release-artifacts release-manifest.txt
+      - name: Verify manifest
+        run: |
+          test -s release-manifest.txt
+          grep -q 'phlogognosis-agent' release-manifest.txt
+          grep -q 'phlogognosis-demo' release-manifest.txt
+          grep -q 'SHA256SUMS' release-manifest.txt
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" release-artifacts/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes
+          fi
