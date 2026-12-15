@@ -84,11 +84,9 @@ go run ./cmd/phlogognosis-demo -local
 - Some earlier capabilities remain out of scope for this reconstructed snapshot; see
   `docs/compliance/provenance/EXTRACTION-REPORT.md` and `EXCLUDED-MATERIAL.md`.
 
-## Licensing status
+## License
 
-Licensing is **pending**. No general license to use, modify, or distribute this project has yet
-been granted in this repository. No license file is included. The maintainers will handle
-licensing separately.
+This repository is licensed under the **GNU Lesser General Public License v3.0 only (LGPL-3.0-only)**.
+See [LICENSE](LICENSE) for the full license text.
 
-This notice is neutral and does not claim that either maintainer has granted permissions that
-have not been documented.
+The license change is proposed in a dedicated pull request and is subject to maintainer review.
