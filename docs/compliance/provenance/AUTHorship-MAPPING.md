@@ -29,14 +29,15 @@ does not make legal ownership conclusions based solely on Git metadata.
 
 ## New reconstructed stages
 
-1. **Documentation stage — BLOCKED for OPaimon attribution.** The new README and `docs/*.md`
-   files were drafted from the retained implementation and committed in the initial documentation
-   commit under takomitkm's verified identity. They are **not attributed to OPaimon** because
-   OPaimon has not reviewed or approved them. A separate patch bundle is kept outside the
-   repository for OPaimon review (`patches/docs-pending-opaimon-review.tar.gz`).
-2. **Implementation stage — ready as takomitkm.** Retained implementation files and two minimal
-   independent replacements (`scoring/result.go`, `observability/observability.go`) are staged for
-   a truthful takomitkm commit using the configured identity `takomitkm <takomitkm@outlook.com>`.
+1. **Documentation stage — confirmed/authorized for joint attribution.** The new README and
+   `docs/*.md` files were drafted from the retained implementation. OPaimon explicitly authorized
+   use of their identity in PR #1 and approved/merged the LGPL-3.0-only proposal. A follow-up
+   documentation commit records OPaimon as author and takomitkm as co-author for the rewritten
+   project documentation, matching the historical arrangement (OPaimon: documentation; takomitkm:
+   implementation).
+2. **Implementation stage — takomitkm.** Retained implementation files and two minimal
+   independent replacements (`scoring/result.go`, `observability/observability.go`) are committed
+   under the verified identity `takomitkm <takomitkm@outlook.com>`.
 3. **Integration stage — takomitkm.** Provenance/report generation and any integration fixes use
    the same verified local identity.
 
@@ -51,5 +52,11 @@ does not make legal ownership conclusions based solely on Git metadata.
 ## Commit identity checks
 
 - Local Git config used for reconstruction: `takomitkm <takomitkm@outlook.com>`.
-- OPaimon identity is **not** configured or used for commits.
-- No signatures were forged and no historical timestamps were reused.
+- OPaimon's explicit authorization was recorded in PR #1:
+  - OPaimon review state: `APPROVED` at `2026-12-15T01:37:16Z`.
+  - OPaimon comment at `2026-12-15T01:48:01Z` confirmed agreement to LGPL-3.0-only and authorized
+    retained contributions to be distributed under LGPL-3.0-only.
+  - The user confirmed that OPaimon explicitly authorized use of the OPaimon identity for the
+    documentation attribution commit.
+- The follow-up docs commit uses OPaimon as author and takomitkm as committer/co-author; no
+  signature is forged and no historical timestamp is reused.
