@@ -34,7 +34,7 @@ CGO_ENABLED=1 go build -buildmode=c-shared -o libphlogognosis.so ./cbindings
 
 The generated header is `libphlogognosis.h`. Exported functions return NUL-terminated JSON strings;
 call `phlogo_free_string` on each returned pointer. See `cbindings/README.md` and
-`cbindings/example.c`.
+`cbindings/example.c.tmpl`.
 
 Because `-buildmode=c-shared` requires cgo and a target C toolchain, release automation currently
 builds the shared library only for linux/amd64 with `GOAMD64=v1`. Other architectures are not
