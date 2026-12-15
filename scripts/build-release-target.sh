@@ -75,7 +75,8 @@ elif [ "$kind" = "cshared" ]; then
   fi
   CGO_ENABLED=1 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
     go build -trimpath -buildmode=c-shared -o "$build/libphlogognosis.so" "$ROOT_DIR/cbindings"
-  cp "$build/libphlogognosis.so" "$build/libphlogognosis.h" "$ROOT_DIR/cbindings/example.c.tmpl" "$dist/example.c"
+  cp "$build/libphlogognosis.so" "$build/libphlogognosis.h" "$dist/"
+  cp "$ROOT_DIR/cbindings/example.c.tmpl" "$dist/example.c"
   cat > "$build/phlogognosis-c-shared-build-info.txt" <<INFO
 project=phlogognosis
 component=c-shared
