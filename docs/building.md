@@ -45,30 +45,37 @@ published as `.so` assets in this release flow.
 Tag pushes matching `v*` run `.github/workflows/release.yml`. `workflow_dispatch` is supported for
 dry-run build verification and does not create or overwrite a Release.
 
+Release assets are **raw downloadable files**, not archives. GitHub Release shows asset digest
+information; this workflow does not publish separate `.sha256` files.
+
 Published CLI targets:
 
 | OS/arch | CPU variants | Asset form |
 |---|---|---|
-| Linux amd64 | v1, v2, v3 | `.tar.gz` + `.sha256` |
-| Linux arm64 | base | `.tar.gz` + `.sha256` |
-| Windows amd64 | v1, v2, v3 | `.zip` + `.sha256` |
-| macOS amd64 | v1, v2, v3 | `.tar.gz` + `.sha256` |
-| macOS arm64 | base | `.tar.gz` + `.sha256` |
+| Linux amd64 | v1, v2, v3 | raw executables |
+| Linux arm64 | base | raw executables |
+| Windows amd64 | v1, v2, v3 | raw `.exe` executables |
+| macOS amd64 | v1, v2, v3 | raw executables |
+| macOS arm64 | base | raw executables |
 
-Each CLI archive contains `phlogognosis-agent` and `phlogognosis-demo` plus a build-info text file.
-`v1` is the generic amd64 baseline; `v2`/`v3` are explicitly labelled and require newer x86-64 CPUs.
-
-Additional asset:
-
-- `phlogognosis-<version>-c-shared-linux-amd64-v1/` files:
-  `libphlogognosis.so`, `libphlogognosis.h`, `example.c`, build info, and `SHA256SUMS`.
-
-Naming pattern:
+Each CLI target publishes two files:
 
 ```text
-phlogognosis-<version>-<os>-<arch>[-<cpu>].tar.gz
-phlogognosis-<version>-<os>-<arch>[-<cpu>].zip
+phlogognosis-agent-<os>-<arch>[-<cpu>][.exe]
+phlogognosis-demo-<os>-<arch>[-<cpu>][.exe]
 ```
+
+`v1` is the generic amd64 baseline; `v2`/`v3` are explicitly labelled and require newer x86-64 CPUs.
+
+Additional raw C ABI assets:
+
+```text
+libphlogognosis.so
+libphlogognosis.h
+example.c
+```
+
+They are built for linux/amd64 with `GOAMD64=v1`.
 
 ## Go version boundary
 
@@ -76,23 +83,23 @@ phlogognosis-<version>-<os>-<arch>[-<cpu>].zip
 their runtime, so this release flow does not publish duplicate “legacy Go” variants. Older
 toolchains are explicitly excluded unless a separate compatibility branch with tests exists.
 
-## Verifying downloads
+## Verifying and running downloads
 
-For an archive and its `.sha256` file:
-
-```bash
-sha256sum -c phlogognosis-v0.1.0-reconstructed-linux-amd64-v1.tar.gz.sha256
-```
-
-For CLI binaries inside the archive:
+GitHub Release displays a digest for each asset. After downloading, inspect it locally with:
 
 ```bash
-tar -xzf phlogognosis-v0.1.0-reconstructed-linux-amd64-v1.tar.gz
-./phlogognosis-agent -h
-./phlogognosis-demo -h
+sha256sum phlogognosis-agent-linux-amd64-v1
 ```
 
-For the C shared library, compile the included example:
+Make a CLI executable and check its help:
+
+```bash
+chmod +x phlogognosis-agent-linux-amd64-v1 phlogognosis-demo-linux-amd64-v1
+./phlogognosis-agent-linux-amd64-v1 -h
+./phlogognosis-demo-linux-amd64-v1 -h
+```
+
+For the C shared library:
 
 ```bash
 cc example.c -L. -lphlogognosis -Wl,-rpath,. -o example

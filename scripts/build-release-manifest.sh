@@ -5,5 +5,5 @@ out="${2:?output file required}"
 : > "$out"
 for f in "$src"/*; do
   [ -f "$f" ] || continue
-  sha256sum "$f"
-done > "$out"
+  printf '%s  %s\n' "$(sha256sum "$f" | awk '{print $1}')" "$(basename "$f")" >> "$out"
+done

@@ -159,13 +159,14 @@ jobs:
           merge-multiple: true
       - name: Build release manifest
         run: bash scripts/build-release-manifest.sh release-artifacts release-manifest.txt
-      - name: Verify manifest
+      - name: Verify raw assets
         run: |
           test -s release-manifest.txt
-          test "$(find release-artifacts -maxdepth 1 -type f | wc -l)" -ge 38
-          grep -q 'SHA256SUMS-ALL' release-manifest.txt
-          grep -q 'libphlogognosis.so' release-manifest.txt
-          grep -q 'phlogognosis-v0.1.0-reconstructed-linux-amd64-v1.tar.gz' release-manifest.txt || grep -q 'linux-amd64-v1.tar.gz' release-manifest.txt
+          test "$(find release-artifacts -maxdepth 1 -type f | wc -l)" -ge 25
+          test -f release-artifacts/libphlogognosis.so
+          test -f release-artifacts/libphlogognosis.h
+          test -f release-artifacts/phlogognosis-agent-linux-amd64-v1
+          test -f release-artifacts/phlogognosis-demo-windows-amd64-v1.exe
       - name: Create or update GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
