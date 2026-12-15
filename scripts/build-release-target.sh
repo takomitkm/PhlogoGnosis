@@ -8,8 +8,9 @@ kind="${1:?cli or cshared}"
 : "${TARGET_NAME:?TARGET_NAME is required}"
 version="${GITHUB_REF_NAME:-dev}"
 safe_version="${version//[^A-Za-z0-9._-]/_}"
-dist="dist"
-build="build/$TARGET_NAME"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+dist="$ROOT_DIR/dist"
+build="$ROOT_DIR/build/$TARGET_NAME"
 rm -rf "$dist" "$build"
 mkdir -p "$dist" "$build"
 
@@ -24,13 +25,43 @@ if [ "$kind" = "cli" ]; then
   if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
   for cmd in phlogognosis-agent phlogognosis-demo; do
     CGO_ENABLED="$CGO_ENABLED" GOOS="$GOOS" GOARCH="$GOARCH" GOAMD64="${GOAMD64:-}" \
-      go build -trimpath -ldflags '-s -w' -o "$build/${cmd}${ext}" "./cmd/${cmd}"
+      go build -trimpath -ldflags '-s -w' -o "$build/${cmd}${ext}" "$ROOT_DIR/cmd/${cmd}"
   done
   if [ "$GOOS" = "windows" ]; then
-    (cd "$build" && zip -q "../${base}.zip" phlogognosis-agent.exe phlogognosis-demo.exe)
+    cat > "$build/build-info.txt" <<INFO
+project=phlogognosis
+component=cli
+version=$version
+target=$TARGET_NAME
+goos=$GOOS
+goarch=$GOARCH
+goamd64=${GOAMD64:-}
+cgo=$CGO_ENABLED
+go_version=$(go version | awk '{print $3}')
+commands=phlogognosis-agent,phlogognosis-demo
+INFO
+    python3 - "$build" "$ROOT_DIR/dist/${base}.zip" <<'PYZIP'
+import os, sys, zipfile
+build, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for name in ("phlogognosis-agent.exe", "phlogognosis-demo.exe", "build-info.txt"):
+        z.write(os.path.join(build, name), arcname=name)
+PYZIP
     (cd "$dist" && sha256sum "${base}.zip" > "${base}.zip.sha256")
   else
-    tar -C "$build" -czf "$dist/${base}.tar.gz" phlogognosis-agent phlogognosis-demo
+    cat > "$build/build-info.txt" <<INFO
+project=phlogognosis
+component=cli
+version=$version
+target=$TARGET_NAME
+goos=$GOOS
+goarch=$GOARCH
+goamd64=${GOAMD64:-}
+cgo=$CGO_ENABLED
+go_version=$(go version | awk '{print $3}')
+commands=phlogognosis-agent,phlogognosis-demo
+INFO
+    tar -C "$build" -czf "$dist/${base}.tar.gz" phlogognosis-agent phlogognosis-demo build-info.txt
     (cd "$dist" && sha256sum "${base}.tar.gz" > "${base}.tar.gz.sha256")
   fi
 elif [ "$kind" = "cshared" ]; then
@@ -43,8 +74,8 @@ elif [ "$kind" = "cshared" ]; then
     exit 1
   fi
   CGO_ENABLED=1 GOOS=linux GOARCH=amd64 GOAMD64=v1 \
-    go build -trimpath -buildmode=c-shared -o "$build/libphlogognosis.so" ./cbindings
-  cp "$build/libphlogognosis.so" "$build/libphlogognosis.h" "$build/example.c" "$dist/"
+    go build -trimpath -buildmode=c-shared -o "$build/libphlogognosis.so" "$ROOT_DIR/cbindings"
+  cp "$build/libphlogognosis.so" "$build/libphlogognosis.h" "$ROOT_DIR/cbindings/example.c" "$dist/"
   cat > "$build/phlogognosis-c-shared-build-info.txt" <<INFO
 project=phlogognosis
 component=c-shared
