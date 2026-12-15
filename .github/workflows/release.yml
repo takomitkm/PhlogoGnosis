@@ -112,7 +112,7 @@ jobs:
           GOAMD64: ${{ matrix.goamd64 }}
           CGO_ENABLED: ${{ matrix.cgo }}
           TARGET_NAME: ${{ matrix.name }}
-        run: ./scripts/build-release-target.sh cli
+        run: bash scripts/build-release-target.sh cli
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -133,7 +133,7 @@ jobs:
       - name: Build c-shared artifact
         env:
           TARGET_NAME: c-shared-linux-amd64-v1
-        run: ./scripts/build-release-target.sh cshared
+        run: bash scripts/build-release-target.sh cshared
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -154,7 +154,7 @@ jobs:
           path: release-artifacts
           merge-multiple: true
       - name: Build release manifest
-        run: ./scripts/build-release-manifest.sh release-artifacts release-manifest.txt
+        run: bash scripts/build-release-manifest.sh release-artifacts release-manifest.txt
       - name: Verify manifest
         run: |
           test -s release-manifest.txt
