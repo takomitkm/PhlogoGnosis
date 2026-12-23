@@ -14,15 +14,28 @@ All standard tests passed in the reconstruction workspace with Go 1.26.8 on linu
 
 `selection/pareto_test.go` and `selection/pareto_integration_test.go` cover the
 optional Pareto layer with an independent O(n^2*m) reference oracle:
-missing/duplicate/non-finite metrics, all direction mixes, config validation
-and snapshot isolation, Pareto-only metric aggregation without confidence
-leakage, sort-order compatibility, and hysteresis/failover integration.
+missing/duplicate/non-finite (NaN, +/-Inf) metrics, all direction mixes, config
+validation and snapshot isolation, Pareto-only metric aggregation without
+confidence leakage, sort-order compatibility, constructor compatibility
+(`NewDecisionEngine` vs `NewDecisionEngineChecked`, including `initErr` behavior
+on invalid config), and hysteresis/failover integration.
 `selection/pareto_candidates_test.go` holds the candidate-algorithm differential
-suite (1338 cases), and `selection/pareto_bench_test.go` is the deterministic
-benchmark harness. Run fuzzing with:
+suite (1338 cases) and the AoS-vs-SoA prototype benchmark.
+`selection/pareto_bench_test.go` is the deterministic benchmark harness: the
+Original and Optimized benchmarks share the same spec matrix (`fairParetoSpecs`,
+`decideFairSpecs`, `aggregateFairSpecs`) so every speedup compares identical
+inputs, and the full `DecisionEngine.Decide` baseline runs the same pipeline
+(`decideWithPareto`) with only the pairwise Pareto algorithm swapped in.
+Run fuzzing with:
 
 ```bash
 go test ./selection -run '^$' -fuzz=FuzzParetoFilter -fuzztime=10s
+```
+
+Run the fair benchmarks with:
+
+```bash
+go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 ```
 
 ## Host-capability tests

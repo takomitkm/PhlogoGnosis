@@ -96,7 +96,7 @@ func New(cfg Config) (*Agent, error) {
 			return nil, err
 		}
 	}
-	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg)
+	decisions, err := selection.NewDecisionEngineChecked(selection.NewPolicyRegistry(), decisionCfg)
 	if err != nil {
 		return nil, err
 	}

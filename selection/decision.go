@@ -97,6 +97,13 @@ type RankedPath struct {
 }
 
 // ExcludedPath records why a candidate did not enter the ranking.
+//
+// Reasons is an explanation list, not a complete enumeration contract: for
+// Pareto exclusions it contains one verified dominator witness
+// ("dominated by path <id> on the configured Pareto metrics"); for hard
+// constraint exclusions it contains the failing constraint reasons. Callers
+// should treat the list as non-empty explanations, not as the full set of
+// dominators.
 type ExcludedPath struct {
 	PathID      domain.PathID
 	DisplayName string
@@ -177,15 +184,34 @@ type DecisionEngine struct {
 	policies *PolicyRegistry
 	cfg      DecisionConfig
 	pareto   paretoSpec
+	initErr  error
 	mu       sync.Mutex
 	paths    map[domain.PathID]*pathRuntime
 	targets  map[string]*targetRuntime
 }
 
-// NewDecisionEngine creates an engine. A nil registry uses the built-ins.
-// Invalid Pareto configuration is rejected: silently disabling an explicitly
-// enabled layer would hide configuration errors from the caller.
-func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionEngine, error) {
+// NewDecisionEngine preserves the original public constructor signature for
+// source compatibility. Invalid Pareto configuration is retained as an
+// initialization error reported by Decide: it is never silently treated as a
+// disabled Pareto layer. New code should prefer NewDecisionEngineChecked,
+// which returns the error immediately after construction.
+func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) *DecisionEngine {
+	eng, _ := newDecisionEngine(policies, cfg)
+	return eng
+}
+
+// NewDecisionEngineChecked creates an engine and reports an invalid Pareto
+// configuration directly. Both constructors share identical initialization
+// logic and error semantics.
+func NewDecisionEngineChecked(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionEngine, error) {
+	eng, err := newDecisionEngine(policies, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return eng, nil
+}
+
+func newDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionEngine, error) {
 	if policies == nil {
 		policies = NewPolicyRegistry()
 	}
@@ -206,12 +232,12 @@ func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionE
 	}
 	pareto, err := preparePareto(cfg.Pareto)
 	if err != nil {
-		return nil, err
+		err = fmt.Errorf("selection: invalid pareto configuration: %w", err)
 	}
 	if cfg.Pareto != nil {
 		cfg.Pareto = cfg.Pareto.clone()
 	}
-	return &DecisionEngine{policies: policies, cfg: cfg, pareto: pareto, paths: map[domain.PathID]*pathRuntime{}, targets: map[string]*targetRuntime{}}, nil
+	return &DecisionEngine{policies: policies, cfg: cfg, pareto: pareto, initErr: err, paths: map[domain.PathID]*pathRuntime{}, targets: map[string]*targetRuntime{}}, err
 }
 
 // Current returns the current path for a target.
@@ -233,10 +259,23 @@ type evaluated struct {
 	reasons    []string
 }
 
+type paretoFilterFunc func([]evaluated, paretoSpec) ([]evaluated, []ExcludedPath)
+
 // Decide evaluates candidates and returns an explainable recommendation. The
 // current path is kept unless a candidate is better by the relative margin, the
 // dwell/cooldown has elapsed and confirmations agree.
 func (e *DecisionEngine) Decide(targetID string, workload domain.Workload, generation uint64, candidates []PathCandidate) (Recommendation, error) {
+	return e.decideWithPareto(targetID, workload, generation, candidates, paretoFilter)
+}
+
+// decideWithPareto is the shared decision pipeline. Production Decide supplies
+// the incremental skyline; benchmark baselines supply the frozen pairwise
+// Oracle so that both sides execute identical aggregation, confidence, sort,
+// hysteresis and output logic and differ only in the Pareto algorithm.
+func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workload, generation uint64, candidates []PathCandidate, filter paretoFilterFunc) (Recommendation, error) {
+	if e.initErr != nil {
+		return Recommendation{}, e.initErr
+	}
 	if strings.TrimSpace(targetID) == "" {
 		return Recommendation{}, fmt.Errorf("selection: target id is required")
 	}
@@ -297,7 +336,7 @@ func (e *DecisionEngine) Decide(targetID string, workload domain.Workload, gener
 	// Pareto runs on eligible candidates before lexicographic sorting so only
 	// survivors are sorted. Pareto does not participate in confidence.
 	if len(e.pareto.metrics) > 0 && len(eligible) > 1 {
-		kept, dominated := paretoFilter(eligible, e.pareto)
+		kept, dominated := filter(eligible, e.pareto)
 		eligible = kept
 		excluded = append(excluded, dominated...)
 	}

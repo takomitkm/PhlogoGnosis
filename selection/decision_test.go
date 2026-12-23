@@ -59,7 +59,7 @@ func engineWithNow(now time.Time, mutate func(*DecisionConfig)) *DecisionEngine 
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	eng, err := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	eng, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
 	if err != nil {
 		panic(err)
 	}
@@ -73,7 +73,7 @@ func engineWithNowT(t *testing.T, now time.Time, mutate func(*DecisionConfig)) *
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	eng, err := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	eng, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestCustomPolicyRegistration(t *testing.T) {
 	if _, ok := reg.Get(domain.Workload("udp_probe")); !ok {
 		t.Fatal("custom workload must be resolvable")
 	}
-	eng, err := NewDecisionEngine(reg, DefaultDecisionConfig())
+	eng, err := NewDecisionEngineChecked(reg, DefaultDecisionConfig())
 	if err != nil {
 		t.Fatal(err)
 	}

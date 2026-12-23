@@ -370,6 +370,107 @@ func paretoFilterCompact(items []evaluated, metrics []ParetoMetric) ([]evaluated
 }
 
 // ---------------------------------------------------------------------------
+// 2b. Dimension-wise (SoA) prototype of the same incremental skyline.
+// ---------------------------------------------------------------------------
+
+// paretoFilterSoA keeps the same algorithm and semantics as the production
+// compact skyline, but stores normalized values in a structure-of-arrays layout
+// (byDim[dim][point]) after an explicit O(n*m) transpose. It exists only to
+// measure whether a dimension-wise layout helps in portable Go; it is not used
+// in production.
+func paretoFilterSoA(items []evaluated, metrics []ParetoMetric) ([]evaluated, []ExcludedPath) {
+	if len(items) < 2 || len(metrics) == 0 {
+		return items, nil
+	}
+	m := len(metrics)
+	for _, pm := range metrics {
+		if pm.Direction != LowerIsBetter && pm.Direction != HigherIsBetter {
+			return items, nil
+		}
+	}
+	orig := make([]int, 0, len(items))
+	byDim := make([][]float64, m)
+	for i := range items {
+		ok := true
+		for _, pm := range metrics {
+			rv, exists := items[i].metrics[pm.Metric]
+			if !exists || !rv.Present || math.IsNaN(rv.Value) || math.IsInf(rv.Value, 0) {
+				ok = false
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		p := len(orig)
+		orig = append(orig, i)
+		for j, pm := range metrics {
+			v := items[i].metrics[pm.Metric].Value
+			if pm.Direction == HigherIsBetter {
+				v = -v
+			}
+			byDim[j] = append(byDim[j], v)
+		}
+		_ = p
+	}
+	survivor := make([]bool, len(items))
+	witness := make([]int, len(items))
+	for i := range witness {
+		witness[i] = -1
+	}
+	participates := make([]bool, len(items))
+	for _, o := range orig {
+		participates[o] = true
+	}
+	for i := range items {
+		if !participates[i] {
+			survivor[i] = true
+		}
+	}
+	skyline := make([]int, 0, len(orig))
+	for p := 0; p < len(orig); p++ {
+		dominating := -1
+		for _, s := range skyline {
+			if candDominatesSoA(byDim, s, p) {
+				dominating = orig[s]
+				break
+			}
+		}
+		if dominating >= 0 {
+			witness[orig[p]] = dominating
+			continue
+		}
+		out := skyline[:0]
+		for _, s := range skyline {
+			if candDominatesSoA(byDim, p, s) {
+				witness[orig[s]] = orig[p]
+				continue
+			}
+			out = append(out, s)
+		}
+		skyline = append(out, p)
+	}
+	for _, s := range skyline {
+		survivor[orig[s]] = true
+	}
+	return candAssemble(items, survivor, witness)
+}
+
+func candDominatesSoA(d [][]float64, a, b int) bool {
+	strict := false
+	for j := range d {
+		av, bv := d[j][a], d[j][b]
+		if av > bv {
+			return false
+		}
+		if av < bv {
+			strict = true
+		}
+	}
+	return strict
+}
+
+// ---------------------------------------------------------------------------
 // 3 & 4. 2D sort & sweep, and reuse-sorted variant.
 // ---------------------------------------------------------------------------
 
@@ -850,6 +951,7 @@ func TestParetoCandidatesMatchReference(t *testing.T) {
 	}{
 		{"early-exit", paretoFilterEarlyExit},
 		{"compact", paretoFilterCompact},
+		{"soa", paretoFilterSoA},
 		{"2d-sweep", paretoFilter2DSweep},
 		{"2d-reuse-sorted", paretoFilter2DReuseSorted},
 		{"divide-conquer", paretoFilterDivideConquer},
@@ -993,6 +1095,7 @@ func BenchmarkParetoCandidateAlgorithms(b *testing.B) {
 		{"original", candFilterOriginal},
 		{"early-exit", paretoFilterEarlyExit},
 		{"compact", paretoFilterCompact},
+		{"soa", paretoFilterSoA},
 		{"2d-sweep", paretoFilter2DSweep},
 		{"2d-reuse-sorted", paretoFilter2DReuseSorted},
 		{"divide-conquer", paretoFilterDivideConquer},
@@ -1018,6 +1121,39 @@ func BenchmarkParetoCandidateAlgorithms(b *testing.B) {
 							}
 						})
 					}
+				}
+			}
+		}
+	}
+}
+
+// BenchmarkParetoAoSvsSoA compares the production-style AoS compact matrix
+// with the dimension-wise SoA prototype on identical deterministic data,
+// including the SoA transpose cost inside each measured call.
+func BenchmarkParetoAoSvsSoA(b *testing.B) {
+	ns := []int{256, 1024}
+	ms := []int{4, 8}
+	dists := []string{"random", "correlated", "anti-correlated"}
+	impls := []struct {
+		name string
+		fn   func([]evaluated, []ParetoMetric) ([]evaluated, []ExcludedPath)
+	}{
+		{"aos-compact", paretoFilterCompact},
+		{"soa", paretoFilterSoA},
+	}
+	for _, n := range ns {
+		for _, m := range ms {
+			for _, dist := range dists {
+				seed := candSeed(n, m, dist, 0)
+				items, metrics := candBuildData(candSpec{n: n, m: m, dist: dist, missing: 0, seed: seed})
+				name := fmt.Sprintf("n%d_m%d_%s", n, m, dist)
+				for _, impl := range impls {
+					b.Run(name+"/"+impl.name, func(b *testing.B) {
+						b.ResetTimer()
+						for i := 0; i < b.N; i++ {
+							_, _ = impl.fn(items, metrics)
+						}
+					})
 				}
 			}
 		}

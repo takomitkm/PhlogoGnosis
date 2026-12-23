@@ -50,7 +50,7 @@ func TestParetoOnlyMetricsAggregationWithoutConfidenceLeak(t *testing.T) {
 	cfg := DefaultDecisionConfig()
 	cfg.Now = func() time.Time { return now }
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: pareto}
-	eng, err := NewDecisionEngine(reg, cfg)
+	eng, err := NewDecisionEngineChecked(reg, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestParetoOnlyMetricConfidenceDoesNotForceExploration(t *testing.T) {
 	cfg := DefaultDecisionConfig()
 	cfg.Now = func() time.Time { return now }
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: pareto}
-	eng, err := NewDecisionEngine(reg, cfg)
+	eng, err := NewDecisionEngineChecked(reg, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestParetoOrderingCompatibility(t *testing.T) {
 	cfg := DefaultDecisionConfig()
 	cfg.Now = func() time.Time { return now }
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: pareto}
-	eng, err := NewDecisionEngine(reg, cfg)
+	eng, err := NewDecisionEngineChecked(reg, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestParetoIntegrationHysteresisFailoverAndExploration(t *testing.T) {
 	cfg.SwitchMargin = 0
 	cfg.Confirmations = 1
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: pareto}
-	eng, err := NewDecisionEngine(reg, cfg)
+	eng, err := NewDecisionEngineChecked(reg, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

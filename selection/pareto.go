@@ -95,11 +95,21 @@ func preparePareto(cfg *ParetoConfig) (paretoSpec, error) {
 // paretoFilter returns the non-dominated candidates and explicit exclusion
 // records for dominated ones. A candidate is dominated only when another
 // candidate is no worse on every configured metric and strictly better on at
-// least one; candidates with a missing metric are never silently dropped.
+// least one.
+//
+// Candidates with a missing or non-finite (NaN, +Inf, -Inf) configured metric
+// do not participate in dominance in either direction and are always retained.
+// This conservative contract extends the missing-metric rule to invalid numeric
+// values without letting one invalid candidate degrade the rest of the set.
 //
 // It uses incremental skyline on a compact normalized metric matrix: map lookups
 // happen once per (candidate, metric) instead of once per candidate pair, and
 // only a single dominator witness is retained for each excluded candidate.
+//
+// Worst-case time is O(n^2*m). The actual comparison cost is
+// O(m * sum_i |F_i|), where F_i is the current skyline examined while
+// processing candidate i; the final front size does not bound intermediate
+// skyline growth. Space is O(n*m).
 func paretoFilter(items []evaluated, spec paretoSpec) ([]evaluated, []ExcludedPath) {
 	metrics := spec.metrics
 	if len(items) < 2 || len(metrics) == 0 {
@@ -107,41 +117,30 @@ func paretoFilter(items []evaluated, spec paretoSpec) ([]evaluated, []ExcludedPa
 	}
 	m := len(metrics)
 
-	complete := make([]bool, len(items))
 	orig := make([]int, 0, len(items))
 	vals := make([]float64, 0, len(items)*m)
-	nonFinite := false
+	participates := make([]bool, len(items))
 	for i := range items {
 		ok := true
 		for _, pm := range metrics {
 			rv, exists := items[i].metrics[pm.Metric]
-			if !exists || !rv.Present {
+			if !exists || !rv.Present || !isFiniteMetric(rv.Value) {
 				ok = false
 				break
 			}
 		}
-		complete[i] = ok
 		if !ok {
 			continue
 		}
+		participates[i] = true
 		orig = append(orig, i)
 		for j, pm := range metrics {
 			v := items[i].metrics[pm.Metric].Value
-			if !isFiniteMetric(v) {
-				nonFinite = true
-			}
 			if spec.sign[j] < 0 {
-				v = -v // IEEE-754 negation is exact; NaN stays NaN.
+				v = -v // IEEE-754 negation is exact for finite values.
 			}
 			vals = append(vals, v)
 		}
-	}
-	// Non-finite values (NaN/Inf) are rejected by observation validation, but
-	// direct callers of the selection package can still construct them. Strict
-	// dominance is non-transitive with NaN, so fall back to exact pairwise
-	// semantics in that case.
-	if nonFinite {
-		return paretoFilterPairwise(items, metrics)
 	}
 
 	survivor := make([]bool, len(items))
@@ -149,8 +148,10 @@ func paretoFilter(items []evaluated, spec paretoSpec) ([]evaluated, []ExcludedPa
 	for i := range witness {
 		witness[i] = -1
 	}
+	// Every candidate excluded from the compact matrix (missing or non-finite
+	// metric) is preserved verbatim and never establishes dominance.
 	for i := range items {
-		if !complete[i] {
+		if !participates[i] {
 			survivor[i] = true
 		}
 	}
@@ -185,36 +186,6 @@ func paretoFilter(items []evaluated, spec paretoSpec) ([]evaluated, []ExcludedPa
 		survivor[orig[s]] = true
 	}
 	return assemblePareto(items, survivor, witness)
-}
-
-// paretoFilterPairwise preserves the exact original semantics when a non-finite
-// metric value is present. It stops at the first dominator and stores only one
-// witness instead of all dominators.
-func paretoFilterPairwise(items []evaluated, metrics []ParetoMetric) ([]evaluated, []ExcludedPath) {
-	kept := make([]evaluated, 0, len(items))
-	var excluded []ExcludedPath
-	for i := range items {
-		witness := -1
-		for j := range items {
-			if i != j && dominates(items[j], items[i], metrics) {
-				witness = j
-				break
-			}
-		}
-		if witness >= 0 {
-			excluded = append(excluded, ExcludedPath{
-				PathID:      items[i].cand.Path.ID,
-				DisplayName: items[i].cand.Path.DisplayName,
-				Reasons:     []string{dominatorReason(items[witness].cand.Path.ID)},
-			})
-			continue
-		}
-		kept = append(kept, items[i])
-	}
-	if len(kept) == 0 {
-		return items, nil
-	}
-	return kept, excluded
 }
 
 func assemblePareto(items []evaluated, survivor []bool, witness []int) ([]evaluated, []ExcludedPath) {

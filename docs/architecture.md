@@ -41,11 +41,14 @@ Core packages do not import adapter packages. Adapters translate host-specific o
 enabled, `paretoFilter` runs after hard constraints/confidence and before the
 lexicographic sort of eligible candidates. It aggregates Pareto-only metrics
 for dominance checks only (never confidence, constraints, ranking, or
-`MissingMetrics`), keeps candidates with any missing/non-finite metric, and
-records one domination witness reason per excluded path. `NewDecisionEngine`
-validates and snapshots the configuration and returns an error for invalid
-enabled configuration instead of silently disabling the layer. See
-`docs/pareto-optimization-report.md`.
+`MissingMetrics`), keeps candidates with any missing or non-finite (NaN, ±Inf)
+metric, and records one verified domination witness reason per excluded path
+(`ExcludedPath.Reasons` is a list of reasons, not a contract guaranteeing all
+dominators). `NewDecisionEngine` preserves the original signature and retains
+an invalid Pareto configuration as an `initErr` reported by `Decide`;
+`NewDecisionEngineChecked` is the recommended entry point for new code and
+returns the error immediately. Both constructors share initialization logic
+and snapshot the configuration. See `docs/pareto-optimization-report.md`.
 
 ## Security boundary
 

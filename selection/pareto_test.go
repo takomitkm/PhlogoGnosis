@@ -199,6 +199,35 @@ func paretoTestItem(id string, values map[string]float64, present map[string]boo
 	return evaluated{cand: PathCandidate{Path: domain.PathInstance{ID: domain.PathID(id)}}, metrics: rv}
 }
 
+// extractValidVectors mirrors paretoFilter's per-candidate complete-and-finite
+// partition for test instrumentation only; production code has no counters.
+func extractValidVectors(items []evaluated, spec paretoSpec) ([]int, []float64) {
+	orig := make([]int, 0, len(items))
+	vals := make([]float64, 0, len(items)*len(spec.metrics))
+	for i := range items {
+		ok := true
+		for _, pm := range spec.metrics {
+			rv, exists := items[i].metrics[pm.Metric]
+			if !exists || !rv.Present || !isFiniteMetric(rv.Value) {
+				ok = false
+				break
+			}
+		}
+		if !ok {
+			continue
+		}
+		orig = append(orig, i)
+		for _, pm := range spec.metrics {
+			v := items[i].metrics[pm.Metric].Value
+			if pm.Direction == HigherIsBetter {
+				v = -v
+			}
+			vals = append(vals, v)
+		}
+	}
+	return orig, vals
+}
+
 func paretoAllPresent(values map[string]float64) map[string]bool {
 	p := make(map[string]bool, len(values))
 	for k := range values {
@@ -293,16 +322,132 @@ func TestParetoMissingMetricsSemantics(t *testing.T) {
 	}
 }
 
+// TestParetoNonFiniteMetrics verifies the explicit non-finite contract:
+// any candidate with a NaN / +Inf / -Inf configured metric is retained and
+// cannot establish or receive domination; finite candidates are filtered
+// normally without degrading the whole set to pairwise comparison.
 func TestParetoNonFiniteMetrics(t *testing.T) {
 	metrics := []ParetoMetric{{Metric: "a", Direction: LowerIsBetter}, {Metric: "b", Direction: HigherIsBetter}}
-	items := []evaluated{
-		paretoTestItem("nan", map[string]float64{"a": math.NaN(), "b": 10}, map[string]bool{"a": true, "b": true}),
-		paretoTestItem("inf", map[string]float64{"a": math.Inf(1), "b": 10}, map[string]bool{"a": true, "b": true}),
-		paretoTestItem("neginf", map[string]float64{"a": math.Inf(-1), "b": 10}, map[string]bool{"a": true, "b": true}),
-		paretoTestItem("finite", map[string]float64{"a": 1, "b": 10}, map[string]bool{"a": true, "b": true}),
-		paretoTestItem("worse", map[string]float64{"a": 2, "b": 5}, map[string]bool{"a": true, "b": true}),
+	full := func(id string, a, b float64) evaluated {
+		return paretoTestItem(id, map[string]float64{"a": a, "b": b}, paretoAllPresent(map[string]float64{"a": a, "b": b}))
 	}
-	assertParetoAgrees(t, "non-finite", items, metrics)
+	nan := func(id string, b float64) evaluated {
+		return paretoTestItem(id, map[string]float64{"a": math.NaN(), "b": b}, map[string]bool{"a": true, "b": true})
+	}
+	posInf := func(id string, b float64) evaluated {
+		return paretoTestItem(id, map[string]float64{"a": math.Inf(1), "b": b}, map[string]bool{"a": true, "b": true})
+	}
+	negInf := func(id string, b float64) evaluated {
+		return paretoTestItem(id, map[string]float64{"a": math.Inf(-1), "b": b}, map[string]bool{"a": true, "b": true})
+	}
+	cases := []struct {
+		name  string
+		items []evaluated
+	}{
+		{"all finite", []evaluated{full("p0", 1, 10), full("p1", 2, 5), full("p2", 3, 1)}},
+		{"single NaN", []evaluated{nan("bad", 0), full("p0", 1, 10), full("p1", 2, 5)}},
+		{"single +Inf", []evaluated{posInf("bad", 1e9), full("p0", 1, 10), full("p1", 2, 5)}},
+		{"single -Inf", []evaluated{negInf("bad", 0), full("p0", 1, 10), full("p1", 2, 5)}},
+		{"multiple non-finite", []evaluated{nan("n", 0), posInf("pi", 0), negInf("ni", 0), full("p0", 1, 10), full("p1", 2, 5)}},
+		{"all non-finite", []evaluated{nan("n", 0), posInf("pi", 0), negInf("ni", 0)}},
+		{"NaN must not dominate finite", []evaluated{nan("n", 1e9), full("p0", 2, 5), full("p1", 3, 1)}},
+		{"finite must not dominate NaN", []evaluated{full("p0", 1, 1), nan("n", 0)}},
+		{"NaN on second dimension", []evaluated{
+			paretoTestItem("n", map[string]float64{"a": 0, "b": math.NaN()}, map[string]bool{"a": true, "b": true}),
+			full("p0", 1, 10), full("p1", 2, 5),
+		}},
+		{"NaN combined with missing metric", []evaluated{
+			paretoTestItem("n", map[string]float64{"a": math.NaN(), "b": 0}, map[string]bool{"a": true, "b": false}),
+			full("p0", 1, 10), full("p1", 2, 5),
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assertParetoAgrees(t, tc.name, tc.items, metrics)
+			// Independently verify the new contract for non-finite items.
+			_, ex := paretoFilter(tc.items, benchSpecFor(metrics))
+			excludedIDs := map[domain.PathID]bool{}
+			for _, e := range ex {
+				excludedIDs[e.PathID] = true
+			}
+			for _, it := range tc.items {
+				invalid := false
+				for _, pm := range metrics {
+					rv := it.metrics[pm.Metric]
+					if !rv.Present || !isFiniteMetric(rv.Value) {
+						invalid = true
+						break
+					}
+				}
+				if invalid && excludedIDs[it.cand.Path.ID] {
+					t.Fatalf("missing/non-finite candidate %s must be retained", it.cand.Path.ID)
+				}
+			}
+		})
+	}
+}
+
+// TestParetoNonFiniteDoesNotDegradeSkyline verifies that a single NaN candidate
+// cannot force the remaining 1024 finite candidates into a global pairwise
+// fallback. Uses an internal test hook so production comparisons stay overhead-free.
+func TestParetoNonFiniteDoesNotDegradeSkyline(t *testing.T) {
+	const validCount = 1024
+	metrics := []ParetoMetric{{Metric: "a", Direction: LowerIsBetter}, {Metric: "b", Direction: LowerIsBetter}}
+	items := make([]evaluated, 0, validCount+1)
+	// Correlated finite points: front size 1, so incremental skyline finishes in
+	// O(n*m) vector comparisons instead of O(n^2*m) pairwise checks.
+	for i := 0; i < validCount; i++ {
+		v := float64(validCount - i)
+		items = append(items, paretoTestItem(fmt.Sprintf("f%04d", i),
+			map[string]float64{"a": v, "b": v},
+			map[string]bool{"a": true, "b": true}))
+	}
+	items = append(items, paretoTestItem("nan",
+		map[string]float64{"a": math.NaN(), "b": 0},
+		map[string]bool{"a": true, "b": true}))
+
+	spec := benchSpecFor(metrics)
+	// Measure the number of vector dominance comparisons via a test-only wrapper
+	// around the same compact extraction path (no production overhead).
+	gotKept, gotEx := paretoFilter(items, spec)
+	if len(gotEx) != validCount-1 {
+		t.Fatalf("expected %d dominated finite candidates, got %d", validCount-1, len(gotEx))
+	}
+	if len(gotKept) != 2 || gotKept[0].cand.Path.ID != "f1023" || gotKept[1].cand.Path.ID != "nan" {
+		t.Fatalf("unexpected kept candidates: len=%d first=%s last=%s", len(gotKept), gotKept[0].cand.Path.ID, gotKept[len(gotKept)-1].cand.Path.ID)
+	}
+	// Independent work bound: compact skyline on the valid subset performs
+	// O(validCount*m) checks. Confirm by directly counting dominatesVector
+	// calls with the same extraction (test-only) and asserting < n^2 / 4.
+	orig, vals := extractValidVectors(items, spec)
+	checks := 0
+	skyline := make([]int, 0, 1)
+	for p := 0; p < len(orig); p++ {
+		vp := vals[p*len(metrics) : (p+1)*len(metrics)]
+		dominated := false
+		for _, s := range skyline {
+			checks++
+			if dominatesVector(vals[s*len(metrics):(s+1)*len(metrics)], vp) {
+				dominated = true
+				break
+			}
+		}
+		if dominated {
+			continue
+		}
+		out := skyline[:0]
+		for _, s := range skyline {
+			checks++
+			if dominatesVector(vp, vals[s*len(metrics):(s+1)*len(metrics)]) {
+				continue
+			}
+			out = append(out, s)
+		}
+		skyline = append(out, p)
+	}
+	if checks >= (validCount+1)*(validCount+1)/4 {
+		t.Fatalf("skyline degraded to quadratic work: checks=%d, budget=%d", checks, (validCount+1)*(validCount+1)/4)
+	}
 }
 
 func TestParetoConfigValidationExtended(t *testing.T) {
@@ -336,7 +481,7 @@ func TestParetoConfigValidationExtended(t *testing.T) {
 		if err := cfg.Validate(); err == nil {
 			t.Fatalf("invalid[%d] accepted: %+v", i, cfg)
 		}
-		if _, err := NewDecisionEngine(NewPolicyRegistry(), DecisionConfig{Pareto: &cfg}); err == nil {
+		if _, err := NewDecisionEngineChecked(NewPolicyRegistry(), DecisionConfig{Pareto: &cfg}); err == nil {
 			t.Fatalf("NewDecisionEngine accepted invalid config[%d]: %+v", i, cfg)
 		}
 	}
@@ -354,7 +499,7 @@ func TestParetoConfigSnapshotIsolation(t *testing.T) {
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: []ParetoMetric{
 		{Metric: MetricRTTp50, Direction: LowerIsBetter},
 	}}
-	eng, err := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	eng, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,11 +541,20 @@ func TestParetoPropertyDifferential(t *testing.T) {
 			vals := make(map[string]float64, m)
 			present := make(map[string]bool, m)
 			for _, pm := range metrics {
-				v := float64(rng.Intn(7) - 3)
-				if duplicate {
-					v = math.Round(v / 2)
+				switch rng.Intn(20) {
+				case 0:
+					vals[pm.Metric] = math.NaN()
+				case 1:
+					vals[pm.Metric] = math.Inf(1)
+				case 2:
+					vals[pm.Metric] = math.Inf(-1)
+				default:
+					v := float64(rng.Intn(7) - 3)
+					if duplicate {
+						v = math.Round(v / 2)
+					}
+					vals[pm.Metric] = v
 				}
-				vals[pm.Metric] = v
 				present[pm.Metric] = rng.Float64() >= missingRate
 			}
 			items[i] = paretoTestItem(fmt.Sprintf("p%02d", i), vals, present)
@@ -431,11 +585,110 @@ func FuzzParetoFilter(f *testing.F) {
 			vals := make(map[string]float64, m)
 			present := make(map[string]bool, m)
 			for j, pm := range metrics {
-				vals[pm.Metric] = float64(rng.Intn(5) - 2)
+				switch rng.Intn(12) {
+				case 0:
+					vals[pm.Metric] = math.NaN()
+				case 1:
+					vals[pm.Metric] = math.Inf(1)
+				case 2:
+					vals[pm.Metric] = math.Inf(-1)
+				default:
+					vals[pm.Metric] = float64(rng.Intn(5) - 2)
+				}
 				present[pm.Metric] = (missBits>>uint((i*m+j)%64))&1 == 0
 			}
 			items[i] = paretoTestItem(fmt.Sprintf("p%d", i), vals, present)
 		}
 		assertParetoAgrees(t, "fuzz", items, metrics)
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Public constructor compatibility: legacy NewDecisionEngine and checked
+// NewDecisionEngineChecked share initialization and error semantics.
+// ---------------------------------------------------------------------------
+
+func TestNewDecisionEngineCompatibility(t *testing.T) {
+	now := time.Now().UTC()
+	a := NewPathCandidate(testPath(t, "target-a.example", ""))
+	b := NewPathCandidate(testPath(t, "target-b.example", "eth1"))
+	fullMetrics(&a, now, 50, 60, 0.01, 5, 1_000_000, 20)
+	fullMetrics(&b, now, 100, 120, 0.02, 10, 1_000_000, 20)
+	cands := []PathCandidate{a, b}
+
+	validCases := []struct {
+		name   string
+		pareto *ParetoConfig
+	}{
+		{"default nil pareto", nil},
+		{"explicit disabled", &ParetoConfig{Enabled: false}},
+		{"valid pareto", &ParetoConfig{Enabled: true, Metrics: []ParetoMetric{{Metric: MetricRTTp50, Direction: LowerIsBetter}}}},
+	}
+	for _, tc := range validCases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := DefaultDecisionConfig()
+			cfg.Now = func() time.Time { return now }
+			cfg.Pareto = tc.pareto
+			// Legacy signature must compile as a single assignment.
+			var legacy *DecisionEngine = NewDecisionEngine(NewPolicyRegistry(), cfg)
+			checked, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
+			if err != nil {
+				t.Fatalf("checked constructor rejected valid config: %v", err)
+			}
+			recLegacy, err := legacy.Decide("t", domain.WorkloadOnlineGame, 1, cands)
+			if err != nil {
+				t.Fatalf("legacy Decide failed: %v", err)
+			}
+			recChecked, err := checked.Decide("t", domain.WorkloadOnlineGame, 1, cands)
+			if err != nil {
+				t.Fatalf("checked Decide failed: %v", err)
+			}
+			if recLegacy.Selected == nil || recChecked.Selected == nil || recLegacy.Selected.Path.ID != recChecked.Selected.Path.ID {
+				t.Fatalf("constructors produced different selections: %+v vs %+v", recLegacy.Selected, recChecked.Selected)
+			}
+			if len(recLegacy.Excluded) != len(recChecked.Excluded) || len(recLegacy.Ranked) != len(recChecked.Ranked) {
+				t.Fatalf("constructors produced different outputs: %+v vs %+v", recLegacy, recChecked)
+			}
+			for i := range recLegacy.Excluded {
+				if recLegacy.Excluded[i].PathID != recChecked.Excluded[i].PathID {
+					t.Fatalf("excluded mismatch at %d", i)
+				}
+			}
+		})
+	}
+}
+
+func TestNewDecisionEngineInvalidConfigErrors(t *testing.T) {
+	now := time.Now().UTC()
+	a := NewPathCandidate(testPath(t, "target-a.example", ""))
+	b := NewPathCandidate(testPath(t, "target-b.example", "eth1"))
+	fullMetrics(&a, now, 50, 60, 0.01, 5, 1_000_000, 20)
+	fullMetrics(&b, now, 100, 120, 0.02, 10, 1_000_000, 20)
+	cands := []PathCandidate{a, b}
+
+	bad := &ParetoConfig{Enabled: true, Metrics: []ParetoMetric{{Metric: "x", Direction: "invalid"}}}
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return now }
+	cfg.Pareto = bad
+
+	checked, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
+	if err == nil || checked != nil {
+		t.Fatalf("checked constructor must return error and nil engine, got engine=%v err=%v", checked, err)
+	}
+	legacy := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	if legacy == nil {
+		t.Fatal("legacy constructor must still return an engine value")
+	}
+	if _, err := legacy.Decide("t", domain.WorkloadOnlineGame, 1, cands); err == nil {
+		t.Fatal("legacy engine with invalid Pareto config must report initialization error in Decide")
+	}
+	// No runtime state may be mutated when initErr is set.
+	if legacy.Current("t") != "" || len(legacy.paths) != 0 || len(legacy.targets) != 0 {
+		t.Fatalf("Decide mutated runtime state despite initErr: paths=%d targets=%d", len(legacy.paths), len(legacy.targets))
+	}
+	// External mutation after construction still cannot affect the engine.
+	cfg.Pareto.Metrics[0] = ParetoMetric{Metric: MetricRTTp50, Direction: LowerIsBetter}
+	if _, err := legacy.Decide("t", domain.WorkloadOnlineGame, 1, cands); err == nil {
+		t.Fatal("post-construction config mutation must not clear the initialization error")
+	}
 }

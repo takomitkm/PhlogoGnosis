@@ -42,7 +42,7 @@ func newCoreSession(host generic.Host, o options, topN int, targetID string) (*g
 	decisionCfg.MaxAge = 10 * time.Minute
 	decisionCfg.TopN = topN
 	decisionCfg.DecisionTTL = 5 * time.Minute
-	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg)
+	decisions, err := selection.NewDecisionEngineChecked(selection.NewPolicyRegistry(), decisionCfg)
 	if err != nil {
 		return nil, err
 	}

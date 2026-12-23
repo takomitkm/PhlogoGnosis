@@ -11,7 +11,7 @@ Key entry points:
 | Engine contract | `engine.CatalogSource`, `engine.StreamDialer`, `engine.PacketDialer`, `engine.PathProbe`, `engine.OptimizationSink` |
 | Measurement | `measurement.NewRegistry`, `measurement.NewExecutor`, `measurement.Registry.RegisterMacro`, `measurement.Executor.Run` |
 | Scheduler | `scheduler.NewScheduler` and budget/cancellation controls |
-| Selection | `selection.NewSelector`, `selection.NewDecisionEngine`, `selection.NewPolicyRegistry`, `selection.DecisionEngine.Recommend` |
+| Selection | `selection.NewSelector`, `selection.NewDecisionEngine` (compatibility constructor), `selection.NewDecisionEngineChecked` (returns error), `selection.NewPolicyRegistry`, `selection.DecisionEngine.Decide` |
 | Security | `security.NewGuard`, `security.Policy` |
 | Storage | `storage.NewStore` |
 
@@ -22,6 +22,23 @@ Commands:
 | `go run ./cmd/phlogognosis-demo -local` | Embedded local direct-path demo with real sockets |
 | `go run ./cmd/phlogognosis-agent -config <file>` | Selection agent helper for external proxy engines |
 | `go run ./cmd/phlogo-e2e` | E2E helper; see command flags in source |
+
+## Selection engine constructor compatibility
+
+`selection.NewDecisionEngine(policies, cfg)` keeps its original single-return
+signature for source compatibility. New code should prefer
+`selection.NewDecisionEngineChecked(policies, cfg) (*DecisionEngine, error)`,
+which reports an invalid `DecisionConfig.Pareto` immediately. With the legacy
+constructor, the same validation error is stored on the engine
+(`initErr`) and returned by `Decide` before any state is mutated; an invalid
+enabled Pareto configuration is never silently treated as disabled. Both
+constructors snapshot `cfg.Pareto` so later caller mutations do not affect the
+engine.
+
+For Pareto exclusions, `ExcludedPath.Reasons` contains a single verified
+dominator witness reason per excluded path (one string). The API never
+guaranteed enumerating every dominator; callers should treat `Reasons` as a
+non-empty explanation list, not as a complete dominator set.
 
 Do not assume external-proxy compatibility guarantees from these helpers. The core makes no claim
 about third-party engine behavior; adapters must prove that traffic actually traverses the

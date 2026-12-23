@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -405,6 +406,12 @@ func benchSpecFor(metrics []ParetoMetric) paretoSpec {
 	return spec
 }
 
+// paretoFilterOriginalSpec adapts the frozen pairwise Oracle to the shared
+// decideWithPareto pipeline signature (benchmark reference only).
+func paretoFilterOriginalSpec(items []evaluated, spec paretoSpec) ([]evaluated, []ExcludedPath) {
+	return paretoFilterOriginal(items, spec.metrics)
+}
+
 func paretoFilterOriginal(items []evaluated, metrics []ParetoMetric) ([]evaluated, []ExcludedPath) {
 	if len(items) < 2 || len(metrics) == 0 {
 		return items, nil
@@ -583,103 +590,108 @@ func reportParetoShape(b *testing.B, spec paretoBenchSpec, items []evaluated, me
 // Benchmarks
 // ---------------------------------------------------------------------------
 
-// BenchmarkParetoOriginalFilter measures the frozen baseline Oracle.
-func BenchmarkParetoOriginalFilter(b *testing.B) {
+// fairParetoSpecs returns the exact same deterministic cases for both the
+// frozen pairwise Oracle and the production incremental skyline, so every
+// Original/Optimized comparison shares n, m, distribution, missing rate,
+// directions, seed, input order and []evaluated contents.
+func fairParetoSpecs() []paretoBenchSpec {
 	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
-	run := func(spec paretoBenchSpec) {
+	_ = now
+	specs := make([]paretoBenchSpec, 0, 64)
+	add := func(n, m int, dist string, miss float64, dirMix string, business bool) {
+		s := benchSpec(n, m, dist, miss, dirMix, business)
+		if benchShort() && n > 256 {
+			return
+		}
+		specs = append(specs, s)
+	}
+	// Required comparison matrix: n = 16, 64, 256, 1024 (4096 handled separately below).
+	for _, n := range []int{16, 64, 256, 1024} {
+		for _, m := range []int{2, 4, 8} {
+			add(n, m, "correlated", 0, "mixed", false)
+			add(n, m, "random", 0, "mixed", false)
+			add(n, m, "anti-correlated", 0, "mixed", false)
+		}
+	}
+	// Dimension sweep at fixed n/miss/dir (skip 256/m4 already covered by n sweep).
+	for _, m := range []int{2, 3, 8, 16} {
+		add(256, m, "random", 0, "lower", false)
+	}
+	// Missing-rate sweep at fixed n/m/dist/dir (miss=0 covered by n sweep).
+	for _, miss := range []float64{0.01, 0.05, 0.10, 0.25, 0.50} {
+		add(256, 4, "random", miss, "lower", false)
+	}
+	// Sorted / partially-sorted / duplicate / chain at fixed n/m.
+	for _, dist := range []string{"sorted", "partially-sorted", "duplicate", "chain"} {
+		add(256, 4, dist, 0, "mixed", false)
+	}
+	// Business-like real metric names and scales.
+	for _, n := range []int{64, 256, 1024} {
+		for _, m := range []int{2, 4, 8} {
+			add(n, m, "partially-sorted", 0.05, "lower", true)
+		}
+	}
+	return specs
+}
+
+func runParetoBench(b *testing.B, fn func([]evaluated, []ParetoMetric)) {
+	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	specs := fairParetoSpecs()
+	if strings.HasPrefix(b.Name(), "BenchmarkParetoLarge") {
+		// Large-n benchmarks measure ONLY the 4096-case matrix, identically for
+		// Original and Optimized; they are kept separate from the strict speedup
+		// matrix because the pairwise Oracle takes seconds per operation here.
+		specs = nil
+		if !benchShort() {
+			for _, dist := range []string{"correlated", "random", "anti-correlated"} {
+				specs = append(specs, benchSpec(4096, 4, dist, 0, "mixed", false))
+			}
+		}
+	}
+	for _, spec := range specs {
+		spec := spec
 		b.Run(benchName(spec), func(b *testing.B) {
 			items, metrics := buildEvaluated(spec, now)
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				_, _ = paretoFilterOriginal(items, metrics)
+				fn(items, metrics)
 			}
 			b.StopTimer()
 			reportParetoShape(b, spec, items, metrics)
 		})
-	}
-	for _, n := range []int{16, 64, 256, 1024, 4096} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		for _, dist := range benchDistributions {
-			run(benchSpec(n, 4, dist, 0, "mixed", false))
-		}
-	}
-	// Dimension sweep.
-	for _, m := range benchDimensions {
-		run(benchSpec(256, m, "random", 0, "lower", false))
-	}
-	// Missing-rate sweep.
-	for _, miss := range benchMissingRates {
-		run(benchSpec(256, 4, "random", miss, "lower", false))
-	}
-	// Direction-mix and business-like sweep.
-	for _, mix := range benchDirectionMixes {
-		run(benchSpec(256, 4, "correlated", 0.10, mix, false))
-	}
-	for _, m := range []int{2, 4, 8, 16} {
-		run(benchSpec(256, m, "anti-correlated", 0.05, "lower", true))
 	}
 }
 
-// BenchmarkParetoFilter measures the current production paretoFilter over the
-// full n / m / distribution / missing-rate / direction / business matrix.
+// BenchmarkParetoOriginalFilter measures the frozen pairwise Oracle on the
+// exact same cases as BenchmarkParetoFilter.
+func BenchmarkParetoOriginalFilter(b *testing.B) {
+	runParetoBench(b, func(items []evaluated, metrics []ParetoMetric) {
+		_, _ = paretoFilterOriginal(items, metrics)
+	})
+}
+
+// BenchmarkParetoFilter measures the production incremental skyline on the
+// exact same cases as BenchmarkParetoOriginalFilter.
 func BenchmarkParetoFilter(b *testing.B) {
-	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
-	run := func(spec paretoBenchSpec) {
-		b.Run(benchName(spec), func(b *testing.B) {
-			items, metrics := buildEvaluated(spec, now)
-			b.ResetTimer()
-			for i := 0; i < b.N; i++ {
-				_, _ = paretoFilter(items, benchSpecFor(metrics))
-			}
-			b.StopTimer()
-			reportParetoShape(b, spec, items, metrics)
-		})
-	}
-	// n sweep (4..4096).
-	for _, n := range []int{4, 16, 64, 256, 1024, 4096} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		run(benchSpec(n, 2, "random", 0, "lower", false))
-		run(benchSpec(n, 8, "anti-correlated", 0, "mixed", false))
-	}
-	// m sweep (2,3,4,8,16) across sparse and dense fronts.
-	for _, m := range benchDimensions {
-		run(benchSpec(256, m, "random", 0, "lower", false))
-		run(benchSpec(256, m, "anti-correlated", 0, "higher", false))
-	}
-	// Distribution sweep.
-	for _, dist := range benchDistributions {
-		run(benchSpec(256, 4, dist, 0, "mixed", false))
-	}
-	// Missing-rate sweep (0, 0.01, 0.05, 0.10, 0.25, 0.50).
-	for _, miss := range benchMissingRates {
-		run(benchSpec(256, 4, "random", miss, "lower", false))
-	}
-	// Direction-mix sweep.
-	for _, mix := range benchDirectionMixes {
-		run(benchSpec(256, 4, "correlated", 0.10, mix, false))
-	}
-	// Business-like metric distributions based on real decision.go names.
-	for _, n := range []int{64, 256, 1024} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		for _, m := range []int{2, 4, 8, 16} {
-			run(benchSpec(n, m, "partially-sorted", 0.05, "lower", true))
-		}
-	}
-	// Large-n stress across distinct front shapes.
-	for _, n := range []int{1024, 4096} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		for _, dist := range []string{"correlated", "anti-correlated", "chain"} {
-			run(benchSpec(n, 16, dist, 0, "mixed", false))
-		}
-	}
+	runParetoBench(b, func(items []evaluated, metrics []ParetoMetric) {
+		_, _ = paretoFilter(items, benchSpecFor(metrics))
+	})
+}
+
+// BenchmarkParetoLargeOriginal / BenchmarkParetoLargeOptimized report isolated
+// large-n (4096) timings for the same spec. These benchmarks are deliberately
+// separate from the strict speedup matrix because the pairwise Oracle takes
+// seconds per operation at n=4096.
+func BenchmarkParetoLargeOriginal(b *testing.B) {
+	runParetoBench(b, func(items []evaluated, metrics []ParetoMetric) {
+		_, _ = paretoFilterOriginal(items, metrics)
+	})
+}
+
+func BenchmarkParetoLargeOptimized(b *testing.B) {
+	runParetoBench(b, func(items []evaluated, metrics []ParetoMetric) {
+		_, _ = paretoFilter(items, benchSpecFor(metrics))
+	})
 }
 
 func benchPolicyRegistry() *PolicyRegistry {
@@ -703,7 +715,7 @@ func benchDecideEngine(now time.Time, pareto []ParetoMetric) *DecisionEngine {
 	cfg := DefaultDecisionConfig()
 	cfg.Now = func() time.Time { return now }
 	cfg.Pareto = &ParetoConfig{Enabled: true, Metrics: pareto}
-	eng, err := NewDecisionEngine(benchPolicyRegistry(), cfg)
+	eng, err := NewDecisionEngineChecked(benchPolicyRegistry(), cfg)
 	if err != nil {
 		panic(err)
 	}
@@ -733,24 +745,60 @@ func benchIdealEvaluated(cands []PathCandidate, metrics []ParetoMetric, keys []R
 	return items
 }
 
-// BenchmarkDecidePareto measures the full DecisionEngine.Decide() pipeline with
-// Pareto enabled. Pareto metrics are real metric names that are NOT part of the
-// policy's Constraints/RankKeys/WeightMetric, so before the metric-aggregation
-// fix rec.Excluded stays 0 while "front-size" shows the expected front.
-func BenchmarkDecidePareto(b *testing.B) {
+// decideFairSpecs returns identical deterministic cases for both the
+// pairwise Oracle baseline and the production skyline in the full Decide
+// pipeline. Both perform the same Pareto-only metric aggregation, confidence,
+// sort, hysteresis and output construction; only the Pareto algorithm differs.
+func decideFairSpecs() []paretoBenchSpec {
+	specs := make([]paretoBenchSpec, 0, 32)
+	add := func(n, m int, dist string, miss float64) {
+		s := benchSpec(n, m, dist, miss, "lower", true)
+		if benchShort() && n > 256 {
+			return
+		}
+		specs = append(specs, s)
+	}
+	for _, n := range []int{16, 64, 256, 1024} {
+		for _, dist := range []string{"random", "anti-correlated", "correlated"} {
+			add(n, 4, dist, 0)
+		}
+	}
+	for _, miss := range []float64{0.05, 0.25} {
+		add(256, 4, "random", miss)
+	}
+	for _, m := range []int{2, 8, 16} {
+		add(256, m, "anti-correlated", 0)
+	}
+	return specs
+}
+
+func runDecideBench(b *testing.B, filter paretoFilterFunc) {
 	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
-	run := func(spec paretoBenchSpec) {
+	for _, spec := range decideFairSpecs() {
+		spec := spec
 		b.Run(benchName(spec), func(b *testing.B) {
 			cands, pareto, keys := buildCandidates(spec, now)
 			eng := benchDecideEngine(now, pareto)
-			// Warm up once to reach steady-state target runtime.
-			if _, err := eng.Decide(benchDecideTarget, benchDecideWorkload, 1, cands); err != nil {
+			// Validate baseline equivalence once (outside timed region).
+			recOpt, err := eng.Decide(benchDecideTarget, benchDecideWorkload, 1, cands)
+			if err != nil {
 				b.Fatal(err)
 			}
+			recBase, err := eng.decideWithPareto(benchDecideTarget, benchDecideWorkload, 1, cands, filter)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if len(recOpt.Excluded) != len(recBase.Excluded) || len(recOpt.Ranked) != len(recBase.Ranked) ||
+				(recOpt.Selected == nil) != (recBase.Selected == nil) ||
+				(recOpt.Selected != nil && recOpt.Selected.Path.ID != recBase.Selected.Path.ID) {
+				b.Fatalf("baseline/output mismatch: excluded %d vs %d, ranked %d vs %d",
+					len(recOpt.Excluded), len(recBase.Excluded), len(recOpt.Ranked), len(recBase.Ranked))
+			}
+			ideal := benchIdealEvaluated(cands, pareto, keys, now)
 			b.ResetTimer()
 			var excludedTotal, rankedTotal float64
 			for i := 0; i < b.N; i++ {
-				rec, err := eng.Decide(benchDecideTarget, benchDecideWorkload, 1, cands)
+				rec, err := eng.decideWithPareto(benchDecideTarget, benchDecideWorkload, 1, cands, filter)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -758,31 +806,28 @@ func BenchmarkDecidePareto(b *testing.B) {
 				rankedTotal += float64(len(rec.Ranked))
 			}
 			b.StopTimer()
-			ideal := benchIdealEvaluated(cands, pareto, keys, now)
 			reportParetoShape(b, spec, ideal, pareto)
 			b.ReportMetric(excludedTotal/float64(b.N), "excluded")
 			b.ReportMetric(rankedTotal/float64(b.N), "ranked")
 		})
 	}
-	for _, n := range []int{16, 64, 256, 1024} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		for _, dist := range []string{"random", "anti-correlated", "correlated"} {
-			run(benchSpec(n, 4, dist, 0, "lower", true))
-		}
-	}
-	for _, miss := range []float64{0.05, 0.25} {
-		run(benchSpec(256, 4, "random", miss, "lower", true))
-	}
-	for _, m := range []int{2, 8, 16} {
-		run(benchSpec(256, m, "anti-correlated", 0, "lower", true))
-	}
 }
 
-// benchAggregateParetoSort runs the aggregation + lexicographic sort + Pareto +
-// re-sort pipeline directly (no hysteresis or recommendation construction).
-func benchAggregateParetoSort(cands []PathCandidate, keys []RankKey, metrics []ParetoMetric, now time.Time) {
+// BenchmarkDecideParetoOriginal uses the frozen pairwise Pareto algorithm with
+// the exact same full DecisionEngine pipeline as BenchmarkDecidePareto.
+func BenchmarkDecideParetoOriginal(b *testing.B) {
+	runDecideBench(b, paretoFilterOriginalSpec)
+}
+
+// BenchmarkDecidePareto uses the production incremental skyline on the exact
+// same full DecisionEngine pipeline and inputs as BenchmarkDecideParetoOriginal.
+func BenchmarkDecidePareto(b *testing.B) {
+	runDecideBench(b, paretoFilter)
+}
+
+// benchAggregateParetoSort runs the aggregation + lexicographic sort + Pareto
+// pipeline with the provided Pareto implementation (benchmark reference only).
+func benchAggregateParetoSort(cands []PathCandidate, keys []RankKey, metrics []ParetoMetric, now time.Time, filter paretoFilterFunc) {
 	cat := benchParetoOnlyMetrics()
 	items := make([]evaluated, 0, len(cands))
 	for _, cand := range cands {
@@ -799,40 +844,50 @@ func benchAggregateParetoSort(cands []PathCandidate, keys []RankKey, metrics []P
 		items = append(items, ev)
 	}
 	sortEvaluated(items, keys)
-	items, _ = paretoFilter(items, benchSpecFor(metrics))
+	items, _ = filter(items, benchSpecFor(metrics))
 	sortEvaluated(items, keys)
 	_ = items
 }
 
-// BenchmarkAggregatePlusParetoPlusSort measures the combined pipeline cost.
-func BenchmarkAggregatePlusParetoPlusSort(b *testing.B) {
+func aggregateFairSpecs() []paretoBenchSpec {
+	specs := make([]paretoBenchSpec, 0, 24)
+	for _, n := range []int{16, 64, 256, 1024} {
+		for _, m := range []int{2, 4, 8} {
+			s := benchSpec(n, m, "random", 0, "lower", true)
+			if benchShort() && n > 256 {
+				continue
+			}
+			specs = append(specs, s)
+		}
+	}
+	return specs
+}
+
+func runAggregateBench(b *testing.B, filter paretoFilterFunc) {
 	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
-	run := func(spec paretoBenchSpec) {
+	for _, spec := range aggregateFairSpecs() {
+		spec := spec
 		b.Run(benchName(spec), func(b *testing.B) {
 			cands, metrics, keys := buildCandidates(spec, now)
+			ideal := benchIdealEvaluated(cands, metrics, keys, now)
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				benchAggregateParetoSort(cands, keys, metrics, now)
+				benchAggregateParetoSort(cands, keys, metrics, now, filter)
 			}
 			b.StopTimer()
-			ideal := benchIdealEvaluated(cands, metrics, keys, now)
 			reportParetoShape(b, spec, ideal, metrics)
 		})
 	}
-	for _, n := range []int{16, 64, 256, 1024} {
-		if benchShort() && n > 256 {
-			continue
-		}
-		for _, m := range []int{2, 4, 8} {
-			run(benchSpec(n, m, "random", 0, "lower", true))
-		}
-	}
-	for _, dist := range benchDistributions {
-		run(benchSpec(256, 4, dist, 0, "lower", true))
-	}
-	for _, miss := range []float64{0.01, 0.10, 0.50} {
-		run(benchSpec(256, 4, "random", miss, "lower", true))
-	}
+}
+
+// BenchmarkAggregatePlusParetoPlusSortOriginal uses the frozen pairwise Oracle.
+func BenchmarkAggregatePlusParetoPlusSortOriginal(b *testing.B) {
+	runAggregateBench(b, paretoFilterOriginalSpec)
+}
+
+// BenchmarkAggregatePlusParetoPlusSort uses the production skyline.
+func BenchmarkAggregatePlusParetoPlusSort(b *testing.B) {
+	runAggregateBench(b, paretoFilter)
 }
 
 // ---------------------------------------------------------------------------
@@ -926,5 +981,101 @@ func TestParetoBenchHarnessSanity(t *testing.T) {
 	if len(rec.MissingMetrics) != 0 {
 		t.Fatalf("Pareto-only metrics must not appear in MissingMetrics: %v", rec.MissingMetrics)
 	}
+	// Verify fair Decide baseline performs the same functional work as Decide().
+	recBase, err := eng.decideWithPareto(benchDecideTarget, benchDecideWorkload, 1, cands, paretoFilterOriginalSpec)
+	if err != nil {
+		t.Fatalf("fair Decide baseline failed: %v", err)
+	}
+	if len(rec.Excluded) != len(recBase.Excluded) || len(rec.Ranked) != len(recBase.Ranked) {
+		t.Fatalf("fair Decide baseline mismatch: excluded %d vs %d, ranked %d vs %d",
+			len(rec.Excluded), len(recBase.Excluded), len(rec.Ranked), len(recBase.Ranked))
+	}
+	if (rec.Selected == nil) != (recBase.Selected == nil) ||
+		(rec.Selected != nil && rec.Selected.Path.ID != recBase.Selected.Path.ID) {
+		t.Fatal("fair Decide baseline selected different path")
+	}
+	baseSet := map[domain.PathID]bool{}
+	for _, ex := range recBase.Excluded {
+		baseSet[ex.PathID] = true
+	}
+	for _, ex := range rec.Excluded {
+		if !baseSet[ex.PathID] {
+			t.Fatalf("fair Decide baseline excluded set mismatch: %s", ex.PathID)
+		}
+	}
+	// Verify benchmark data generation is deterministic and PathIDs unique.
+	c2, p2, k2 := buildCandidates(benchSpec(16, 4, "random", 0.05, "lower", true), now)
+	if len(p2) != len(pareto) || len(k2) != len(keys) {
+		t.Fatal("non-deterministic candidate spec")
+	}
+	seen := map[domain.PathID]bool{}
+	for i := range cands {
+		if cands[i].Path.ID != c2[i].Path.ID {
+			t.Fatalf("non-deterministic PathID at %d", i)
+		}
+		if seen[c2[i].Path.ID] {
+			t.Fatalf("duplicate PathID at %d", i)
+		}
+		seen[c2[i].Path.ID] = true
+	}
+	// Verify both Original and Optimized filter paths produce identical sets on
+	// the same []evaluated input (single witness contract aside).
+	items, pm := buildEvaluated(spec, now)
+	ko, exo := paretoFilterOriginal(items, pm)
+	kn, exn := paretoFilter(items, benchSpecFor(pm))
+	if len(ko) != len(kn) || len(exo) != len(exn) {
+		t.Fatalf("Original/Optimized filter mismatch: kept %d/%d excluded %d/%d", len(ko), len(kn), len(exo), len(exn))
+	}
 	sortEvaluated(nil, keys)
+}
+
+// TestFairBenchmarkConfigurations verifies that Original and Optimized
+// benchmark harnesses share identical input specs and that Pareto-only metrics
+// are aggregated on both sides of the Decide baseline.
+func TestFairBenchmarkConfigurations(t *testing.T) {
+	fSpecs := fairParetoSpecs()
+	dSpecs := decideFairSpecs()
+	aSpecs := aggregateFairSpecs()
+	if len(fSpecs) == 0 || len(dSpecs) == 0 || len(aSpecs) == 0 {
+		t.Fatal("empty benchmark spec matrix")
+	}
+	seen := map[string]bool{}
+	for _, s := range fSpecs {
+		name := benchName(s)
+		if seen[name] {
+			t.Fatalf("duplicate filter benchmark case: %s", name)
+		}
+		seen[name] = true
+	}
+	now := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	for _, s := range []paretoBenchSpec{
+		fSpecs[0], fSpecs[len(fSpecs)/2], dSpecs[0], aSpecs[0],
+	} {
+		i1, m1 := buildEvaluated(s, now)
+		i2, m2 := buildEvaluated(s, now)
+		if len(i1) != len(i2) || len(m1) != len(m2) {
+			t.Fatal("non-deterministic evaluated input")
+		}
+		for j := range i1 {
+			if i1[j].cand.Path.ID != i2[j].cand.Path.ID {
+				t.Fatal("non-deterministic PathID")
+			}
+			for k := range m1 {
+				if i1[j].metrics[m1[k].Metric] != i2[j].metrics[m2[k].Metric] {
+					t.Fatal("non-deterministic metric")
+				}
+			}
+		}
+	}
+	// Pareto-only aggregation must be present in both Decide paths.
+	s := dSpecs[0]
+	cands, pareto, _ := buildCandidates(s, now)
+	eng := benchDecideEngine(now, pareto)
+	policy, _ := eng.policies.Get(benchDecideWorkload)
+	ev := eng.evaluate(cands[0], policy, 1, now, policy.MaxAge)
+	for _, pm := range pareto {
+		if rv, ok := ev.metrics[pm.Metric]; !ok || !rv.Present {
+			t.Fatalf("Pareto-only metric %q not aggregated for fair Decide baseline", pm.Metric)
+		}
+	}
 }
