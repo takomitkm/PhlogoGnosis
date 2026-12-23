@@ -56,7 +56,10 @@ func TestStandaloneDirectPathsAndRecommendation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decisions := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := generic.NewSession(adapter, measurement.NewExecutor(registry), decisions, generic.SessionOptions{TargetID: "t"})
 	if err != nil {
 		t.Fatal(err)

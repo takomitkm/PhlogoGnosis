@@ -112,7 +112,10 @@ func TestPathSpecificDialProvesRouting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decisions := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
 	store, err := storage.Open(filepath.Join(t.TempDir(), "history.json"), 0, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +258,10 @@ func TestPerPathCapabilityCanDisableStream(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decisions := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := NewSession(adapter, measurement.NewExecutor(registry), decisions, SessionOptions{TargetID: "t"})
 	if err != nil {
 		t.Fatal(err)

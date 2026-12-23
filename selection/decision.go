@@ -176,13 +176,16 @@ type targetRuntime struct {
 type DecisionEngine struct {
 	policies *PolicyRegistry
 	cfg      DecisionConfig
+	pareto   paretoSpec
 	mu       sync.Mutex
 	paths    map[domain.PathID]*pathRuntime
 	targets  map[string]*targetRuntime
 }
 
 // NewDecisionEngine creates an engine. A nil registry uses the built-ins.
-func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) *DecisionEngine {
+// Invalid Pareto configuration is rejected: silently disabling an explicitly
+// enabled layer would hide configuration errors from the caller.
+func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionEngine, error) {
 	if policies == nil {
 		policies = NewPolicyRegistry()
 	}
@@ -201,7 +204,14 @@ func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) *DecisionEn
 	if cfg.TopN < 1 {
 		cfg.TopN = 1
 	}
-	return &DecisionEngine{policies: policies, cfg: cfg, paths: map[domain.PathID]*pathRuntime{}, targets: map[string]*targetRuntime{}}
+	pareto, err := preparePareto(cfg.Pareto)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.Pareto != nil {
+		cfg.Pareto = cfg.Pareto.clone()
+	}
+	return &DecisionEngine{policies: policies, cfg: cfg, pareto: pareto, paths: map[domain.PathID]*pathRuntime{}, targets: map[string]*targetRuntime{}}, nil
 }
 
 // Current returns the current path for a target.
@@ -284,13 +294,15 @@ func (e *DecisionEngine) Decide(targetID string, workload domain.Workload, gener
 		}
 		eligible = append(eligible, ev)
 	}
-	sortEvaluated(eligible, policy.RankKeys)
-	sortEvaluated(exploration, policy.RankKeys)
-	if e.cfg.Pareto != nil && e.cfg.Pareto.Enabled && e.cfg.Pareto.Validate() == nil && len(eligible) > 1 {
-		kept, dominated := paretoFilter(eligible, e.cfg.Pareto.Metrics)
+	// Pareto runs on eligible candidates before lexicographic sorting so only
+	// survivors are sorted. Pareto does not participate in confidence.
+	if len(e.pareto.metrics) > 0 && len(eligible) > 1 {
+		kept, dominated := paretoFilter(eligible, e.pareto)
 		eligible = kept
 		excluded = append(excluded, dominated...)
 	}
+	sortEvaluated(eligible, policy.RankKeys)
+	sortEvaluated(exploration, policy.RankKeys)
 	sort.Slice(excluded, func(i, j int) bool { return excluded[i].PathID < excluded[j].PathID })
 	for m := range missingSet {
 		rec.MissingMetrics = append(rec.MissingMetrics, m)
@@ -430,6 +442,9 @@ func decisionTTL(p WorkloadPolicy, cfg DecisionConfig) time.Duration {
 // evaluate applies validation, generation, runtime health and hard constraints.
 func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, generation uint64, now time.Time, maxAge time.Duration) evaluated {
 	ev := evaluated{cand: cand, metrics: map[string]RankValue{}, confidence: 1}
+	if len(e.pareto.metrics) > 0 {
+		ev.metrics = make(map[string]RankValue, len(policy.Constraints)+len(policy.RankKeys)+1+len(e.pareto.metrics))
+	}
 	if err := cand.Path.Validate(); err != nil {
 		addReason(&ev.reasons, "invalid path: "+err.Error())
 		return ev
@@ -482,6 +497,17 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 		if c, ok := metricConfidence(cand, metric, now, maxAge); ok && c < ev.confidence {
 			ev.confidence = c
 		}
+	}
+	// Pareto-only metrics are aggregated for dominance checks only. They must
+	// not affect hard constraints, confidence, ranking, or missing-metric
+	// reporting, so their confidence is deliberately not folded in.
+	for _, pm := range e.pareto.metrics {
+		if metrics[pm.Metric] {
+			continue
+		}
+		metrics[pm.Metric] = true
+		agg := aggregationFor(pm.Metric, policy)
+		ev.metrics[pm.Metric] = aggregateMetric(cand, pm.Metric, agg, now, maxAge)
 	}
 	for _, c := range policy.Constraints {
 		rv, ok := ev.metrics[c.Metric]

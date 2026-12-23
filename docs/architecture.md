@@ -12,7 +12,7 @@ This document describes only the code retained in the reconstructed repository.
 | `measurement/netmacro`, `pmtu`, `quicprobe`, `scriptmacro` | Concrete measurement macros |
 | `scheduler` | Work budgets, retries, cancellation, periodic/adaptive probing |
 | `scoring` | Multi-metric scoring and summary helpers; no long-term EWMA implementation |
-| `selection` | Hard filters, workload ranking, hysteresis, confirmations, cooldown, decision validation |
+| `selection` | Hard filters, workload ranking, hysteresis, confirmations, cooldown, decision validation; optional Pareto pre-filter (disabled by default) |
 | `security` | Probe-target validation and policy checks |
 | `storage` | Local JSON persistence for run records, paths, recommendations, feedback |
 | `config` | Configuration types and defaults |
@@ -34,6 +34,18 @@ Core packages do not import adapter packages. Adapters translate host-specific o
    and emits an explainable ranked recommendation with reasons and weights.
 5. `storage` optionally persists runs, paths, recommendations, and feedback locally.
 6. The host validates and applies the decision through `engine.OptimizationSink`.
+
+## Pareto pre-filter boundary
+
+`selection.DecisionConfig.Pareto` is optional and disabled by default. When
+enabled, `paretoFilter` runs after hard constraints/confidence and before the
+lexicographic sort of eligible candidates. It aggregates Pareto-only metrics
+for dominance checks only (never confidence, constraints, ranking, or
+`MissingMetrics`), keeps candidates with any missing/non-finite metric, and
+records one domination witness reason per excluded path. `NewDecisionEngine`
+validates and snapshots the configuration and returns an error for invalid
+enabled configuration instead of silently disabling the layer. See
+`docs/pareto-optimization-report.md`.
 
 ## Security boundary
 

@@ -22,7 +22,10 @@ func newExtensionSession(t *testing.T, paths []domain.PathInstance) (*Session, *
 	if err != nil {
 		t.Fatal(err)
 	}
-	decisions := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), selection.DefaultDecisionConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
 	session, err := NewSession(adapter, measurement.NewExecutor(registry), decisions, SessionOptions{TargetID: "t"})
 	if err != nil {
 		t.Fatal(err)

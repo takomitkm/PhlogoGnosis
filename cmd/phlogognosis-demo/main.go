@@ -297,7 +297,10 @@ func runScenario(ctx context.Context, s scenario, phaseLabels map[int]string) er
 		TopN:             s.core.Decision.TopN,
 		DecisionTTL:      time.Duration(s.core.Decision.DecisionTTLSeconds) * time.Second,
 	}
-	decisions := selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg)
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg)
+	if err != nil {
+		return err
+	}
 	session, err := generic.NewSession(adapter, measurement.NewExecutor(registry), decisions, generic.SessionOptions{
 		TargetID: "demo", Store: store, Guard: guard, Budget: budget,
 	})

@@ -59,7 +59,25 @@ func engineWithNow(now time.Time, mutate func(*DecisionConfig)) *DecisionEngine 
 	if mutate != nil {
 		mutate(&cfg)
 	}
-	return NewDecisionEngine(NewPolicyRegistry(), cfg)
+	eng, err := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	if err != nil {
+		panic(err)
+	}
+	return eng
+}
+
+func engineWithNowT(t *testing.T, now time.Time, mutate func(*DecisionConfig)) *DecisionEngine {
+	t.Helper()
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return now }
+	if mutate != nil {
+		mutate(&cfg)
+	}
+	eng, err := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return eng
 }
 
 func TestWorkloadPoliciesChooseDifferentPaths(t *testing.T) {
@@ -302,7 +320,11 @@ func TestCustomPolicyRegistration(t *testing.T) {
 	if _, ok := reg.Get(domain.Workload("udp_probe")); !ok {
 		t.Fatal("custom workload must be resolvable")
 	}
-	if _, err := NewDecisionEngine(reg, DefaultDecisionConfig()).Decide("t", domain.Workload("unknown"), 1, nil); err == nil {
+	eng, err := NewDecisionEngine(reg, DefaultDecisionConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := eng.Decide("t", domain.Workload("unknown"), 1, nil); err == nil {
 		t.Fatal("unknown workload must error")
 	}
 }

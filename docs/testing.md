@@ -10,6 +10,21 @@ gofmt -l .
 
 All standard tests passed in the reconstruction workspace with Go 1.26.8 on linux/amd64.
 
+## Pareto pre-filter tests
+
+`selection/pareto_test.go` and `selection/pareto_integration_test.go` cover the
+optional Pareto layer with an independent O(n^2*m) reference oracle:
+missing/duplicate/non-finite metrics, all direction mixes, config validation
+and snapshot isolation, Pareto-only metric aggregation without confidence
+leakage, sort-order compatibility, and hysteresis/failover integration.
+`selection/pareto_candidates_test.go` holds the candidate-algorithm differential
+suite (1338 cases), and `selection/pareto_bench_test.go` is the deterministic
+benchmark harness. Run fuzzing with:
+
+```bash
+go test ./selection -run '^$' -fuzz=FuzzParetoFilter -fuzztime=10s
+```
+
 ## Host-capability tests
 
 Packages under `testing/` are environment-dependent:

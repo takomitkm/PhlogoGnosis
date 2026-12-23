@@ -97,10 +97,14 @@ func New(cfg Config) (*Agent, error) {
 			return nil, err
 		}
 	}
+	decisions, err := selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg)
+	if err != nil {
+		return nil, err
+	}
 	a := &Agent{
 		cfg:       cfg,
 		client:    NewClient(cfg.Controller, cfg.Secret),
-		decisions: selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg),
+		decisions: decisions,
 		workload:  workload,
 		store:     store,
 		include:   include,
