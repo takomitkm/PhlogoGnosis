@@ -11,6 +11,7 @@
 
 - 每个候选的 Pareto 指标只做一次 O(n·m) map 读取，摊平成归一化 `[]float64`（HigherIsBetter 取负，IEEE-754 取负对有限值精确），后续支配判断在紧凑向量上进行，消除 O(n²m) 次 map 查询与字符串构造。
 - **完整且有限**的候选进入增量 Skyline；缺任一指标或任一指标为 NaN/±Inf 的候选不参与支配（两个方向都不行），直接保留。**单个非有限候选不会触发全局 pairwise 降级**（上一轮实现有此问题，本轮已删除）。
+- **决策流水线统一有限值边界（round 3）**：聚合只用 fresh 且有限的样本；非有限值在约束中 fail closed、在排序中视为不可用并排在有限值之后、不计入 confidence/gain/weights/runtime health；详见 §2.6。
 - 增量 Skyline 逐点处理，维护当前前沿；被支配点记录**单个 witness**（独立 oracle 验证为真支配者）。
 - 复杂度：最坏 O(n²·m)；实际比较成本为 O(m·Σᵢ|Fᵢ|)，其中 Fᵢ 是处理第 i 个候选时参与比较的当前前沿——**最终前沿大小不界定中间过程成本**（中间前沿可能先增大后被后来者清空）。空间 O(n·m)（原实现为 O(n²) `dominatedBy`）。
 
@@ -71,6 +72,62 @@
 - 原始字段注释：`ExcludedPath records why a candidate did not enter the ranking.`（`selection/decision.go:99`），**没有**承诺列出全部支配者；历史文档（旧 main `docs/architecture/DECISION-ENGINE.md`）原文是 "Dominated paths appear in `Recommendation.Excluded` with a domination reason"（单数），同样未承诺全量枚举。
 - 消费方审计：`adapters/generic/session.go:548` 把 `ex.Reasons` 原样存入 `Details["excluded"]`；`cmd/phlogo-e2e/main.go:588` 与 `cmd/phlogognosis-demo/main.go:388` 仅 join/打印；测试只检查 `Reasons[0]` 含 "dominated"。无任何消费方依赖条数或全量支配者。
 - 因此保留单 witness 方案，并在代码注释、`docs/api.md`、`docs/architecture.md` 明确说明：`Reasons` 是**非空解释列表**（Pareto 排除时一条已验证 witness；硬约束排除时为失败原因），不是完整支配者集合。差分测试逐个 witness 用独立 oracle 复核其确实支配被排除候选。
+
+### 2.6 Non-finite values in the decision pipeline (round 3)
+
+Round 2 isolated non-finite values at the Pareto filter, but NaN/±Inf could
+still enter the rest of the decision pipeline through ordinary metric
+aggregation. Round 3 closes the decision boundary; the domain contract is
+**not** modified.
+
+1. **Domain layer**: `NewMeasuredObservation` still accepts any `float64` and
+   `domain.Observation.Validate()` is unchanged. Raw observations may carry
+   NaN/±Inf; selection is responsible for filtering them when consuming
+   measurement values.
+2. **Aggregation** (`aggregateMetricDetail`/`aggregateValues`): only fresh and
+   finite samples participate in Mean/Median/P50/P95/P99/Min/Max and
+   `AggLatest` (which picks the newest fresh finite observation). Non-finite
+   samples are ignored; if no usable aggregate can be formed (all fresh
+   samples non-finite, or finite inputs overflow during aggregation) the metric
+   stays `Present=false` (never zero). `evaluated.invalidMetrics` records the
+   invalid case internally to distinguish it from missing data; public
+   `RankValue` fields are unchanged.
+3. **Hard constraints** (`ConstraintPresent`/`Min`/`Max`): require a usable
+   finite present value; otherwise fail closed with reason
+   `invalid non-finite metric: <name>` (or `missing metric <name>` for
+   genuinely missing data). `Constraint.Validate` rejects non-finite Min/Max
+   thresholds; `WorkloadPolicy.Validate` rejects NaN `MinConfidence`.
+4. **Ranking** (`compareRank`/`isUsableRankValue`): usable = `Present` &&
+   finite. Usable values always sort before missing/non-finite values; two
+   unusable values on the same key are equivalent and comparison continues
+   with the next key (strict weak ordering verified exhaustively:
+   irreflexivity, asymmetry, transitivity, equivalence transitivity, plus
+   randomized multi-key sets). `sortEvaluated` keeps the PathID tie-break;
+   finite ordering is unchanged.
+5. **Confidence** (`metricConfidence`): only fresh finite values with finite
+   confidence count. A candidate whose rank keys are all invalid/non-finite
+   has `presentKeys=0` → confidence 0 → the existing cold-start/Exploration
+   path (never a healthy candidate); a NaN confidence cannot raise or bypass
+   the gate.
+6. **RelativeGain / hysteresis** (`relativeGainLexicographic`): returns
+   `(gain, comparable)`; only keys usable on both sides participate, so
+   NaN/±Inf never reach `scoring.RelativeGain`. When no usable key differs,
+   the current path is retained with `comparable=false` (no switch, pending
+   confirmations reset; `SwitchMargin=0` cannot bypass it). `+Inf` produced by
+   `RelativeGain` from finite inputs (for example current ≤ 0 in a
+   lower-is-better key) keeps its immediate-switch meaning.
+7. **Weights** (`assignWeights`): only present finite weight-metric values
+   enter the total; invalid entries get weight 0 and cannot pollute other
+   candidates; a non-finite total falls back to equal weights; all emitted
+   weights are finite, non-negative and sum to 1.
+8. **Runtime health** (`outcome`): reachability/loss-rate lookups and the
+   fallback newest-observation evidence only accept fresh finite values
+   (`MetricFailed` still counts as a failure); NaN/±Inf never count as a
+   success or recovery sample and do not change `FailureThreshold` counts.
+9. **Shared boundary**: Pareto and the rest of the decision pipeline use the
+   same `isFiniteMetric` predicate. Non-finite candidates are retained and
+   never dominate in Pareto; non-finite metric values are never usable in
+   constraints, ranking, confidence, gain, weights or runtime health.
 
 ## 3. 论文调研结论（算法比较表，修正版）
 
@@ -167,25 +224,25 @@
 
 | n | m | 分布 | 缺失率 | Original ns/op | Optimized ns/op | 加速比 | Original B/op | Optimized B/op | excluded | 前沿 | allocs 变化 |
 |---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 16 | 4 | random | 0 | 94,971 | 73,418 | 1.3× | 62,882 | 60,149 | 10 | 6 | 374→335 |
-| 16 | 4 | anti-correlated | 0 | 89,821 | 75,976 | 1.2× | 55,918 | 56,433 | 0 | 16 | 303→306 |
-| 16 | 4 | correlated | 0 | 106,439 | 73,732 | 1.4× | 75,643 | 60,524 | 14 | 2 | 496→343 |
-| 64 | 4 | random | 0 | 653,786 | 295,697 | 2.2× | 280,856 | 237,214 | 47 | 17 | 1,715→1,280 |
-| 64 | 4 | anti-correlated | 0 | 570,601 | 317,177 | 1.8× | 220,430 | 222,302 | 4 | 60 | 1,188→1,190 |
-| 64 | 4 | correlated | 0 | 831,912 | 291,784 | 2.9× | 535,128 | 239,928 | 62 | 2 | 3,533→1,310 |
-| 256 | 4 | random | 0 | 6,779,122 | 1,192,601 | 5.7× | 1,676,540 | 957,161 | 229 | 27 | 10,723→5,106 |
-| 256 | 4 | anti-correlated | 0 | 5,660,067 | 1,427,542 | 4.0× | 896,172 | 901,007 | 45 | 211 | 4,813→4,735 |
-| 256 | 4 | correlated | 0 | 9,782,507 | 1,152,228 | 8.5× | 5,842,082 | 960,512 | 252 | 4 | 37,816→5,152 |
-| 256 | 4 | random | 5% | 6,185,453 | 1,225,211 | 5.0× | 1,355,402 | 947,035 | 173 | 91 | 8,301→4,984 |
-| 256 | 4 | random | 25% | 3,716,680 | 1,264,896 | 2.9× | 942,953 | 888,184 | 118 | 208 | 5,309→4,772 |
-| 256 | 2 | anti-correlated | 0 | 5,572,706 | 1,254,456 | 4.4× | 941,473 | 919,474 | 141 | 115 | 5,094→4,673 |
-| 256 | 8 | anti-correlated | 0 | 7,373,092 | 2,102,454 | 3.5× | 1,273,623 | 1,290,075 | 4 | 252 | 6,697→6,698 |
-| 256 | 16 | anti-correlated | 0 | 8,267,540 | 3,091,380 | 2.7× | 2,051,102 | 2,083,914 | 0 | 256 | 9,239→9,244 |
-| 1024 | 4 | random | 0 | 105,014,977 | 5,187,124 | 20.2× | 14,501,912 | 4,277,718 | 931 | 93 | 90,630→20,343 |
-| 1024 | 4 | anti-correlated | 0 | 84,329,118 | 7,563,402 | 11.1× | 4,199,504 | 4,129,886 | 416 | 608 | 20,771→19,313 |
-| 1024 | 4 | correlated | 0 | 159,647,965 | 4,947,523 | 32.3× | 82,108,184 | 4,287,145 | 1,015 | 9 | 527,256→20,511 |
+| 16 | 4 | random | 0 | 97,753 | 85,622 | 1.1× | 63,203 | 60,468 | 10 | 6 | 374→335 |
+| 16 | 4 | anti-correlated | 0 | 90,819 | 82,932 | 1.1× | 56,237 | 56,752 | 0 | 16 | 303→306 |
+| 16 | 4 | correlated | 0 | 110,052 | 79,970 | 1.4× | 75,964 | 60,844 | 14 | 2 | 496→343 |
+| 64 | 4 | random | 0 | 672,655 | 321,974 | 2.1× | 283,225 | 239,612 | 47 | 17 | 1,715→1,280 |
+| 64 | 4 | anti-correlated | 0 | 570,192 | 334,266 | 1.7× | 222,817 | 224,667 | 4 | 60 | 1,189→1,190 |
+| 64 | 4 | correlated | 0 | 844,912 | 323,472 | 2.6× | 537,493 | 242,319 | 62 | 2 | 3,533→1,310 |
+| 256 | 4 | random | 0 | 6,911,609 | 1,241,929 | 5.6× | 1,687,193 | 967,738 | 229 | 27 | 10,723→5,106 |
+| 256 | 4 | anti-correlated | 0 | 5,905,325 | 1,532,140 | 3.9× | 906,788 | 911,654 | 45 | 211 | 4,813→4,736 |
+| 256 | 4 | correlated | 0 | 9,579,326 | 1,208,015 | 7.9× | 5,852,408 | 971,105 | 252 | 4 | 37,815→5,152 |
+| 256 | 4 | random | 5% | 6,425,293 | 1,321,595 | 4.9× | 1,357,775 | 949,406 | 173 | 91 | 8,300→4,984 |
+| 256 | 4 | random | 25% | 3,834,585 | 1,358,906 | 2.8× | 945,316 | 890,525 | 118 | 208 | 5,309→4,772 |
+| 256 | 2 | anti-correlated | 0 | 5,582,710 | 1,276,594 | 4.4× | 951,993 | 930,056 | 141 | 115 | 5,094→4,673 |
+| 256 | 8 | anti-correlated | 0 | 7,445,048 | 2,145,190 | 3.5× | 1,284,234 | 1,300,666 | 4 | 252 | 6,697→6,698 |
+| 256 | 16 | anti-correlated | 0 | 8,545,260 | 3,252,134 | 2.6× | 2,061,767 | 2,094,394 | 0 | 256 | 9,239→9,244 |
+| 1024 | 4 | random | 0 | 106,300,483 | 5,383,131 | 19.7× | 14,520,664 | 4,296,491 | 931 | 93 | 90,630→20,344 |
+| 1024 | 4 | anti-correlated | 0 | 82,394,258 | 7,988,848 | 10.3× | 4,217,976 | 4,148,668 | 416 | 608 | 20,768→19,313 |
+| 1024 | 4 | correlated | 0 | 157,924,275 | 5,166,519 | 30.6× | 82,126,824 | 4,305,860 | 1,015 | 9 | 527,255→20,512 |
 
-（完整 `Decide()` 中聚合/排序/输出等固定成本占比不小，故小 n 的加速比小于单独 filter；n=16 仍 1.2–1.4×。）
+（完整 `Decide()` 中聚合/排序/输出等固定成本占比不小，故小 n 的加速比小于单独 filter；n=16 仍 1.1–1.4×。本表为 round-3 数值安全修复后的重测；与 round-2 数值差异在运行方差与 ~3% 守卫成本内。）
 
 ### 5.3 聚合 + 排序 + Pareto 组合流水线（同条件）
 
@@ -225,15 +282,55 @@
 
 修复前（旧 main 行为）：Pareto-only 指标不聚合 → `excluded=0`、Pareto 层整体失效。修复后同一 `Decide()` 才会真正做支配筛选。这是**功能修复**，不构成优化加速比；其开销（多聚合若干指标）与上面 §5.2 的公平基线无关。
 
+### 5.7 数值安全守卫的性能成本（round 3，修改前后同条件）
+
+基线为 round-2 提交 `095eaa9`（未含数值安全修复），修改后为 round-3；
+同一台机器（WSL2 go1.26.8 / Ryzen 7 8845HS）背靠背运行，`-benchtime=50ms
+-count=5`，5 轮中位数，benchstat 对照（原始输出见 `docs/evidence/pareto-optimization/`）。
+数据分布：`finite`（全部有限）、`nonfinite1/10/50`（1%/10%/50% 样本为
+NaN/±Inf）、`allinvalid`（全部非有限）。
+
+`DecisionEngine.Decide()`（n=64，4 指标/候选，含约束+2 RankKey+WeightMetric）：
+
+| 分布 | Before ns/op | After ns/op | 变化 | Before B/op | After B/op | allocs |
+|---|---:|---:|---:|---:|---:|---|
+| finite | 317,217 | 326,235 | +2.8%（p=0.095，不显著） | 218,423 | 220,791 | 1,226→1,225 |
+| nonfinite1 | 312,843 | 325,344 | +4.0% | 218,422 | 221,206 | 1,226→1,232 |
+| nonfinite10 | 311,205 | 317,318 | +2.0% | 218,419 | 226,183 | 1,226→1,268 |
+| nonfinite50 | 294,282 | 327,935 | +11.4% | 218,427 | 240,066 | 1,226→1,362 |
+| allinvalid | 293,686 | 275,992 | −6.0% | 218,428 | 190,249 | 1,226→1,412 |
+
+微基准（同条件，中位数）：
+
+| 函数 / 分布 | Before | After | 变化 |
+|---|---:|---:|---:|
+| AggregateMetric / finite | 271.1 ns | 263.1 ns | −3.0% |
+| AggregateMetric / allinvalid | 282.7 ns | 240.8 ns | −14.8% |
+| AggregateMetricLatest / finite | 400.6 ns | 256.4 ns | −36.0%（不再重扫原始 series，直接取最新有限样本） |
+| MetricConfidence / finite | 168.9 ns | 169.6 ns | +0.4%（不显著） |
+| CompareRank / finite（4096 次直接调用） | 26.86 µs | 44.03 µs | +63.9%（单次比较 6.6→10.8 ns，绝对 +4 ns） |
+| CompareRank / allinvalid | 30.62 µs | 104.87 µs | +242% |
+| SortEvaluated / finite（64 项，3 keys） | 26.58 µs | 29.22 µs | +9.9% |
+| SortEvaluated / nonfinite50 | 17.39 µs | 31.67 µs | +82% |
+| AssignWeights / finite | 2.416 µs | 2.400 µs | −0.7%（不显著） |
+| RelativeGainLexicographic / finite | 47.1 ns | 48.5 ns | +2.9% |
+| RelativeGainLexicographic / nonfinite50 | 47.6 ns | 106.1 ns | +123%（跳过不可用 key 的预期成本） |
+
+说明：`CompareRank` 微基准是 n² 直接调用（4096 次/op），放大了每 key 两个
+有限值检查的固定成本；真实 `SortEvaluated`（64 项）为 +9.9%（约 +2.6µs/次），
+完整 `Decide()` 有限数据为 +2.8% 且不显著（p=0.095），分配数量持平
+（1,226→1,225），B/op +1.1%。正常有限数据的排序/决策行为与性能无明显回退；
+非有限占比高时成本略升（预期，需做额外跳过/标记），正确性优先。
+
 ## 6. 测试体系与验证结果
 
-- **单元/差分**：`selection` 包测试（含新增非有限值 12 用例、Skyline 结构测试、构造器兼容性 2 个测试组、配置 12 组、快照隔离、语义矩阵 20 用例、缺失 8 用例、1500 轮 property 差分、fuzz 种子、集成测试、bench harness sanity/fair-config 测试）。独立 oracle（`referenceDominates`/`referencePareto`）与生产实现不共享判定代码；有限值/缺失值同时与冻结历史 Oracle 差分（1338 用例候选套件），非有限值按新契约由独立 oracle 验证。
-- **Fuzz**：`FuzzParetoFilter -fuzztime=10s`（含 NaN/±Inf 注入）。
+- **单元/差分**：`selection` 包测试（round 2：非有限值 12 用例、Skyline 结构测试、构造器兼容性 2 组、配置 12 组、快照隔离、语义矩阵 20 用例、缺失 8 用例、1500 轮 property 差分、集成测试、bench harness sanity/fair-config 测试；round 3 新增 `numeric_safety_test.go`：compareRank 严格弱序全组合 + 随机多 key、排序稳定性/有限排序兼容、aggregateMetric 有限聚合/AggLatest/溢出/stale、metricConfidence、outcome、约束 fail-closed、策略阈值校验、relativeGain 10 情形、assignWeights、runtime health 恢复/失败计数、Decide 端到端、全无效→Exploration、400 轮 property、`FuzzDecideNonFinite`）。独立 oracle（`referenceDominates`/`referencePareto`）与生产实现不共享判定代码；有限值/缺失值同时与冻结历史 Oracle 差分（1338 用例候选套件），非有限值按新契约由独立 oracle 验证。
+- **Fuzz**：`FuzzParetoFilter -fuzztime=10s`（含 NaN/±Inf 注入）；`FuzzDecideNonFinite -fuzztime=10s`。
 - **race**：`go test -race ./...`。
 - **gofmt/vet**：`gofmt -l .` 空、`go vet ./...` 通过；`git diff --check` 干净。
-- **CI**：新 commit 的 `Go verify`（gofmt+vet+build+tests+race、build-tag tests、windows unit subset、windows/macos compile-only）见 PR #9 检查。
+- **CI**：新 commit 的 `Go verify`（gofmt+vet+build+tests+race、build-tag tests、windows unit subset、windows/macos compile-only）见 PR #9 检查；CI 链接记录在 `docs/evidence/pareto-optimization/README.md` 与 PR 描述。
 
-（精确的测试计数、fuzz 执行数与 CI 链接见 PR 描述与本轮最终验证输出。）
+（精确的测试计数、fuzz 执行数与 CI 链接见 `docs/evidence/pareto-optimization/README.md` 与 PR 描述。）
 
 ## 7. 最终变更
 
@@ -245,9 +342,29 @@
 - `selection/pareto_test.go`：新增非有限值契约矩阵、Skyline 不降级结构测试、构造器兼容性/非法配置 `initErr` 测试、property/fuzz 注入非有限值。
 - `selection/pareto_bench_test.go`：`fairParetoSpecs`/`decideFairSpecs`/`aggregateFairSpecs` 同条件矩阵；`BenchmarkParetoOriginalFilter`/`BenchmarkParetoFilter`、`BenchmarkDecideParetoOriginal`/`BenchmarkDecidePareto`、`BenchmarkAggregatePlusParetoPlusSortOriginal`/`BenchmarkAggregatePlusParetoPlusSort` 成对；`BenchmarkParetoLargeOriginal`/`BenchmarkParetoLargeOptimized`；sanity 测试扩展（公平基线等价、Pareto-only 聚合、PathID 唯一、确定性）。
 - `selection/pareto_candidates_test.go`：新增 `paretoFilterSoA` 原型 + `BenchmarkParetoAoSvsSoA`；差分套件纳入 SoA。
-- 文档：`docs/architecture.md`（非有限值/构造器/witness 说明）、`docs/api.md`（构造函数兼容 + witness 契约）、`docs/testing.md`（新测试/基准命令）、本报告 `docs/pareto-optimization-report.md`。
+- **round 3 数值安全**：`selection/decision.go`：`aggregateMetricDetail`（仅 fresh 有限样本参与聚合，`AggLatest` 取最新有限样本，聚合溢出视为 invalid）、`metricConfidence` 有限过滤、`compareRank` 严格弱序（`isUsableRankValue`）、约束 fail-closed（`invalid non-finite metric: <name>` 与 missing 区分、`evaluated.invalidMetrics` 内部标记）、`relativeGainLexicographic` 返回 `(gain, comparable)` 且跳过不可用 key、`assignWeights` 仅用有限权重并保证输出有限非负、`outcome`/`latestUsableObservation` 仅认 fresh 有限观测或 `MetricFailed`、`MissingMetrics` 不把 invalid 当 missing；`selection/policy.go`：Min/Max 阈值拒绝非有限、NaN MinConfidence 拒绝；`selection/pareto.go`：`isFiniteMetric` 改为单次指数位测试（内联热路径）。新增 `selection/numeric_safety_test.go`、`selection/numeric_bench_test.go`。
+- 文档：`docs/architecture.md`（非有限值/构造器/witness 说明，含 Finite-value boundary）、`docs/api.md`（构造函数兼容 + witness 契约 + Numeric safety in selection）、`docs/testing.md`（新测试/基准命令）、`docs/pareto-optimization-report.md`（§2.6、§5.7、§9）、`docs/evidence/pareto-optimization/`（证据来源）。
 
-**API 变化**：`NewDecisionEngine` 恢复原签名（无破坏性变化）；新增 `NewDecisionEngineChecked`。`ExcludedPath.Reasons` 保持 `[]string`，Pareto 排除时单 witness；原始文档从未承诺全量支配者枚举，已在注释与 docs 明确。
+**API 变化**：`NewDecisionEngine` 恢复原签名（无破坏性变化）；新增 `NewDecisionEngineChecked`。`ExcludedPath.Reasons` 保持 `[]string`，Pareto 排除时单 witness；原始文档从未承诺全量支配者枚举，已在注释与 docs 明确。round 3 未改任何导出类型/签名（`evaluated` 为内部类型，`RankValue` 结构未变）；行为变化仅限非有限数值的处理（见 §2.6）。
+
+## 9. 证据与可复现（Evidence & reproducibility）
+
+完整证据目录：`docs/evidence/pareto-optimization/`（原始 benchstat 输出、
+环境、命令、数据生成与种子、CI 链接）。要点：
+
+- **环境**：WSL2 Ubuntu `6.18.58.1-microsoft-standard-WSL2`，`go1.26.8 linux/amd64`，
+  CPU `AMD Ryzen 7 8845HS`（16 逻辑核）。round 2/round 3 数据均在本机取得。
+- **数据生成**：`selection/pareto_bench_test.go` 的 `fairParetoSpecs` /
+  `decideFairSpecs` / `aggregateFairSpecs`（固定 `benchBaseSeed=20261223`，
+  `benchSpec` 由 n/m/dist/miss/dirMix/business 哈希出确定性 seed，相同 spec
+  对 Original 与 Optimized 生成同一 `[]evaluated`）；`selection/numeric_bench_test.go`
+  固定 seed（1..5），5 种非有限分布；`selection/pareto_candidates_test.go`
+  的 `candSeed` 固定确定性数据集。
+- **命令**：测试/race/fuzz/benchmark 命令见本节下方与
+  `docs/evidence/pareto-optimization/README.md`；原始 benchstat 输出文件按
+  round 2（filter/decide/aggregate/large）与 round 3（numeric、fair decide）分列。
+- **数值**：所有表格数字均来自上述原始输出（5 轮中位数；4096 大 n 为 3 轮
+  `benchTime=20ms` 单样本，已标注）；benchstat 差异显著性以 `p` 值标注。
 
 测试/基准命令：
 
@@ -260,7 +377,8 @@ go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 
 ## 8. 剩余风险 / 未解决
 
-- `Observation.Validate()`/聚合层不拒绝 NaN/Inf（本轮未改 domain 合同）；非有限值可能进入普通 RankValue，`compareRank` 对其有确定性但非数值排序行为。Pareto 边界已明确隔离；若未来要全局拒绝，需要单独设计并影响全部测量/适配器入口。
+- `Observation.Validate()`（domain 合同）仍不拒绝 NaN/Inf——按任务要求未修改；selection 在聚合边界过滤（round 3）。非有限值不再进入可用的 RankValue/排序/约束/confidence/gain/weights/health；若未来要在 domain 层全局拒绝，需要单独设计并影响全部测量/适配器入口。
+- `compareRank` 微基准因每 key 增加两次有限值位测试而变慢（单次比较约 6.6→10.8 ns；64 项排序 +9.9%，完整 Decide 有限数据 +2.8% 不显著）；如需进一步压缩可预计算 usability 位图，但当前绝对成本很小、保持实现简单。
 - 4096 大 n 的 Original 单样本受 `benchtime` 限制（b.N=1，3 轮）；量级可靠、末位有波动，已标注。
 - 2D 熵自适应算法未实现（需要实际测量 Range-Partition Entropy 才有依据）；2D 原型保留在 `pareto_candidates_test.go`。
 - `docs/compliance/`（旧 untracked 审计证据）按指示未纳入 PR。

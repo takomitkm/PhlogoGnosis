@@ -50,6 +50,23 @@ an invalid Pareto configuration as an `initErr` reported by `Decide`;
 returns the error immediately. Both constructors share initialization logic
 and snapshot the configuration. See `docs/pareto-optimization-report.md`.
 
+### Finite-value boundary
+
+The selection pipeline consumes measurements through a single finite-value
+rule (`isFiniteMetric`: not NaN, not ±Inf). `aggregateMetric` only aggregates
+fresh finite samples (including `AggLatest`, which takes the newest fresh
+finite sample); a metric with no usable finite sample stays `Present=false`.
+Hard constraints (`present`/`min`/`max`) fail closed on missing or non-finite
+values (`missing metric <name>` vs `invalid non-finite metric: <name>`),
+`compareRank` treats non-finite values as unusable (sorted after usable values,
+strict weak ordering), `metricConfidence` only counts finite values with finite
+confidence, `relativeGainLexicographic` skips keys unless both sides are
+usable, `assignWeights` ignores non-finite weights and emits finite
+non-negative weights summing to 1, and `outcome` only counts fresh finite
+values (or explicit `MetricFailed` states) as runtime-health evidence. The
+domain `Observation.Validate()` contract is unchanged; filtering happens when
+selection consumes observations. Pareto filtering uses the same predicate.
+
 ## Security boundary
 
 `security.Policy` validates probe targets before dialing. Hosts should deny loopback/private/

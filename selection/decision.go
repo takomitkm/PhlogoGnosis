@@ -251,12 +251,13 @@ func (e *DecisionEngine) Current(targetID string) domain.PathID {
 }
 
 type evaluated struct {
-	cand       PathCandidate
-	rank       []RankValue
-	metrics    map[string]RankValue
-	confidence float64
-	freshness  time.Duration
-	reasons    []string
+	cand           PathCandidate
+	rank           []RankValue
+	metrics        map[string]RankValue
+	invalidMetrics map[string]bool // fresh samples existed but none was finite
+	confidence     float64
+	freshness      time.Duration
+	reasons        []string
 }
 
 type paretoFilterFunc func([]evaluated, paretoSpec) ([]evaluated, []ExcludedPath)
@@ -322,7 +323,7 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 			continue
 		}
 		for _, key := range policy.RankKeys {
-			if rv := ev.metrics[key.Metric]; !rv.Present {
+			if rv := ev.metrics[key.Metric]; !rv.Present && !ev.invalidMetrics[key.Metric] {
 				missingSet[key.Metric] = true
 			}
 		}
@@ -420,7 +421,13 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 		st.pending, st.pendingWins = "", 0
 		rec.Reason = "current path remains best"
 	default:
-		gain := relativeGainLexicographic(best, *current, policy.RankKeys)
+		gain, comparable := relativeGainLexicographic(best, *current, policy.RankKeys)
+		if !comparable {
+			rec.Selected = current
+			st.pending, st.pendingWins = "", 0
+			rec.Reason = "no comparable rank keys; current path retained"
+			break
+		}
 		switch {
 		case gain < e.cfg.SwitchMargin:
 			rec.Selected = current
@@ -532,7 +539,14 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	}
 	for metric := range metrics {
 		agg := aggregationFor(metric, policy)
-		ev.metrics[metric] = aggregateMetric(cand, metric, agg, now, maxAge)
+		rv, invalid := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+		ev.metrics[metric] = rv
+		if invalid && !rv.Present {
+			if ev.invalidMetrics == nil {
+				ev.invalidMetrics = map[string]bool{}
+			}
+			ev.invalidMetrics[metric] = true
+		}
 		if c, ok := metricConfidence(cand, metric, now, maxAge); ok && c < ev.confidence {
 			ev.confidence = c
 		}
@@ -550,20 +564,21 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	}
 	for _, c := range policy.Constraints {
 		rv, ok := ev.metrics[c.Metric]
+		usable := ok && rv.Present && isFiniteMetric(rv.Value)
 		switch c.Kind {
 		case ConstraintPresent:
-			if !ok || !rv.Present {
-				addReason(&ev.reasons, "missing metric "+c.Metric)
+			if !usable {
+				addReason(&ev.reasons, ev.unusableReason(c.Metric))
 			}
 		case ConstraintMin:
-			if !ok || !rv.Present {
-				addReason(&ev.reasons, "missing metric "+c.Metric)
+			if !usable {
+				addReason(&ev.reasons, ev.unusableReason(c.Metric))
 			} else if rv.Value < c.Value {
 				addReason(&ev.reasons, fmt.Sprintf("metric %s = %.3f below minimum %.3f", c.Metric, rv.Value, c.Value))
 			}
 		case ConstraintMax:
-			if !ok || !rv.Present {
-				addReason(&ev.reasons, "missing metric "+c.Metric)
+			if !usable {
+				addReason(&ev.reasons, ev.unusableReason(c.Metric))
 			} else if rv.Value > c.Value {
 				addReason(&ev.reasons, fmt.Sprintf("metric %s = %.3f above maximum %.3f", c.Metric, rv.Value, c.Value))
 			}
@@ -586,6 +601,16 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 		ev.confidence = 0
 	}
 	return ev
+}
+
+// unusableReason distinguishes missing data from invalid non-finite data for
+// constraint failure messages. It is only called on failure paths so the
+// normal finite path does not allocate reason strings.
+func (ev *evaluated) unusableReason(metric string) string {
+	if ev.invalidMetrics[metric] {
+		return "invalid non-finite metric: " + metric
+	}
+	return "missing metric " + metric
 }
 
 func addReason(reasons *[]string, reason string) {
@@ -621,20 +646,44 @@ func aggregationFor(metric string, policy WorkloadPolicy) Aggregation {
 // aggregateMetric summarizes a fresh metric series. Missing data is Unknown, not
 // zero; a measured zero stays a measured value.
 func aggregateMetric(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) RankValue {
+	rv, _ := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+	return rv
+}
+
+// aggregateMetricDetail is aggregateMetric plus an invalid-sample flag. Only
+// fresh, finite samples participate in aggregation (including AggLatest); a
+// fresh sample carrying NaN/+Inf/-Inf is ignored and never becomes a present
+// value or a zero. When at least one fresh value sample existed but no usable
+// aggregate could be produced, the returned RankValue stays Present=false and
+// invalid is true so callers can distinguish invalid data from missing data.
+func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) (RankValue, bool) {
 	rv := RankValue{Metric: metric, Aggregation: agg, State: domain.MetricUnknown}
+	if cand.Series == nil {
+		return rv, false
+	}
 	series := cand.Series[metric]
-	var values []float64
+	values := make([]float64, 0, len(series))
 	var newest time.Time
+	var latestValue float64
+	hasLatest := false
 	var nonValueState domain.MetricState
 	var nonValueAt time.Time
+	invalid := false
 	for _, o := range series {
 		if !o.IsFresh(now, maxAge) {
 			continue
 		}
 		if o.State.HasValue() && o.Value != nil {
-			values = append(values, *o.Value)
-			if o.Timestamp.After(newest) {
+			v := *o.Value
+			if !isFiniteMetric(v) {
+				invalid = true
+				continue
+			}
+			values = append(values, v)
+			if !hasLatest || o.Timestamp.After(newest) {
 				newest = o.Timestamp
+				latestValue = v
+				hasLatest = true
 			}
 		} else if o.Timestamp.After(nonValueAt) {
 			nonValueAt = o.Timestamp
@@ -646,13 +695,24 @@ func aggregateMetric(cand PathCandidate, metric string, agg Aggregation, now tim
 		if rv.State == "" {
 			rv.State = domain.MetricUnknown
 		}
-		return rv
+		return rv, invalid
+	}
+	var value float64
+	if agg == AggLatest {
+		value = latestValue
+	} else {
+		value = aggregateValues(values, series, agg)
+	}
+	if !isFiniteMetric(value) {
+		// Finite inputs can still overflow during aggregation (for example Mean
+		// of two MaxFloat64 values). Treat the result as unusable, never present.
+		return rv, true
 	}
 	rv.Present = true
 	rv.State = domain.MetricMeasured
 	rv.At = newest
-	rv.Value = aggregateValues(values, series, agg)
-	return rv
+	rv.Value = value
+	return rv, invalid
 }
 
 func aggregateValues(values []float64, series []domain.Observation, agg Aggregation) float64 {
@@ -692,7 +752,10 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 	minConfidence := 1.0
 	found := false
 	for _, o := range cand.Series[metric] {
-		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil {
+		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
+			continue
+		}
+		if !isFiniteMetric(o.Confidence) {
 			continue
 		}
 		if !found || o.Confidence < minConfidence {
@@ -703,33 +766,57 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 	return minConfidence, found
 }
 
+// latestUsableObservation returns the newest fresh observation for metric whose
+// state carries a finite value. Stale samples and non-finite values are ignored;
+// earlier fresh finite samples remain candidates.
+func latestUsableObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
+	var newest domain.Observation
+	found := false
+	for _, o := range cand.Series[metric] {
+		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
+			continue
+		}
+		if !found || o.Timestamp.After(newest.Timestamp) {
+			newest = o
+			found = true
+		}
+	}
+	return newest, found
+}
+
 func outcome(cand PathCandidate, now time.Time, maxAge time.Duration) (failed bool, known bool, at time.Time) {
-	if o, ok := cand.Latest(MetricReachability); ok && o.Value != nil && o.State.HasValue() && o.IsFresh(now, maxAge) {
+	if o, ok := latestUsableObservation(cand, MetricReachability, now, maxAge); ok {
 		return *o.Value <= 0, true, o.Timestamp
 	}
-	if o, ok := cand.Latest(MetricLossRate); ok && o.Value != nil && o.State.HasValue() && o.IsFresh(now, maxAge) {
+	if o, ok := latestUsableObservation(cand, MetricLossRate, now, maxAge); ok {
 		return *o.Value >= 1, true, o.Timestamp
 	}
+	// Fallback: newest fresh observation that can serve as health evidence.
+	// Non-finite values never count as successful measurements.
 	var newest domain.Observation
 	found := false
 	for _, series := range cand.Series {
 		for _, o := range series {
+			if !o.IsFresh(now, maxAge) {
+				continue
+			}
+			usable := o.State == domain.MetricFailed || (o.State.HasValue() && o.Value != nil && isFiniteMetric(*o.Value))
+			if !usable {
+				continue
+			}
 			if !found || o.Timestamp.After(newest.Timestamp) {
 				newest = o
 				found = true
 			}
 		}
 	}
-	if !found || !newest.IsFresh(now, maxAge) {
+	if !found {
 		return false, false, time.Time{}
 	}
 	if newest.State == domain.MetricFailed {
 		return true, true, newest.Timestamp
 	}
-	if newest.State.HasValue() {
-		return false, true, newest.Timestamp
-	}
-	return false, false, time.Time{}
+	return false, true, newest.Timestamp
 }
 
 func sortEvaluated(items []evaluated, keys []RankKey) {
@@ -742,19 +829,31 @@ func sortEvaluated(items []evaluated, keys []RankKey) {
 	})
 }
 
+// isUsableRankValue reports whether rv carries a finite present value that may
+// participate in ranking, gain and weight calculations.
+func isUsableRankValue(rv RankValue) bool {
+	return rv.Present && isFiniteMetric(rv.Value)
+}
+
+// compareRank orders two rank vectors lexicographically. Usable (present and
+// finite) values always sort before missing or non-finite values; two unusable
+// values on the same key are equivalent and comparison continues with the next
+// key. This is a strict weak ordering (NaN/Inf never compare as ordered values),
+// and sortEvaluated adds a PathID tie-break for full determinism.
 func compareRank(a, b []RankValue, keys []RankKey) int {
 	for i, key := range keys {
 		if i >= len(a) || i >= len(b) {
 			break
 		}
 		av, bv := a[i], b[i]
-		if !av.Present && !bv.Present {
+		au, bu := isUsableRankValue(av), isUsableRankValue(bv)
+		if !au && !bu {
 			continue
 		}
-		if !av.Present {
+		if !au {
 			return 1
 		}
-		if !bv.Present {
+		if !bu {
 			return -1
 		}
 		if av.Value == bv.Value {
@@ -803,20 +902,20 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 	var total float64
 	for i := range paths {
 		rv, ok := paths[i].Metrics[policy.WeightMetric]
-		if !ok || !rv.Present {
+		if !ok || !rv.Present || !isFiniteMetric(rv.Value) {
 			continue
 		}
 		w := rv.Value
 		if policy.WeightDirection == LowerIsBetter {
 			w = 1 / math.Max(rv.Value, 1e-9)
 		}
-		if w < 0 {
+		if !isFiniteMetric(w) || w < 0 {
 			w = 0
 		}
 		weights[i] = w
 		total += w
 	}
-	if total <= 0 {
+	if !isFiniteMetric(total) || total <= 0 {
 		for i := range paths {
 			paths[i].Weight = 1 / float64(len(paths))
 		}
@@ -829,8 +928,13 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 
 // relativeGainLexicographic returns the relative gain on the first rank key that
 // actually differs. Using only the first key would make switching impossible
-// whenever that key ties.
-func relativeGainLexicographic(best, current RankedPath, keys []RankKey) float64 {
+// whenever that key ties. Only keys where both sides carry usable (present and
+// finite) values participate; NaN/+Inf never reach scoring.RelativeGain. When no
+// usable key differs, comparable is false and the caller must keep the current
+// path without accumulating confirmations. A +Inf result from finite inputs
+// (for example when current <= 0 in a lower-is-better key) keeps its existing
+// immediate-switch meaning.
+func relativeGainLexicographic(best, current RankedPath, keys []RankKey) (gain float64, comparable bool) {
 	for _, key := range keys {
 		var b, c RankValue
 		for _, rv := range best.RankKey {
@@ -843,15 +947,15 @@ func relativeGainLexicographic(best, current RankedPath, keys []RankKey) float64
 				c = rv
 			}
 		}
-		if !b.Present || !c.Present {
+		if !isUsableRankValue(b) || !isUsableRankValue(c) {
 			continue
 		}
 		if b.Value == c.Value {
 			continue
 		}
-		return scoring.RelativeGain(b.Value, c.Value, key.Direction == LowerIsBetter)
+		return scoring.RelativeGain(b.Value, c.Value, key.Direction == LowerIsBetter), true
 	}
-	return 0
+	return 0, false
 }
 
 func findRanked(paths []RankedPath, id domain.PathID) *RankedPath {

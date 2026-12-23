@@ -3,6 +3,7 @@ package selection
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -91,7 +92,14 @@ type Constraint struct {
 // Validate checks the constraint.
 func (c Constraint) Validate() error {
 	switch c.Kind {
-	case ConstraintMin, ConstraintMax, ConstraintPresent:
+	case ConstraintMin, ConstraintMax:
+		if strings.TrimSpace(c.Metric) == "" {
+			return fmt.Errorf("selection: %s constraint requires a metric", c.Kind)
+		}
+		if !isFiniteMetric(c.Value) {
+			return fmt.Errorf("selection: %s constraint threshold must be finite", c.Kind)
+		}
+	case ConstraintPresent:
 		if strings.TrimSpace(c.Metric) == "" {
 			return fmt.Errorf("selection: %s constraint requires a metric", c.Kind)
 		}
@@ -143,7 +151,7 @@ func (p WorkloadPolicy) Validate() error {
 			return err
 		}
 	}
-	if p.MinConfidence < 0 || p.MinConfidence > 1 {
+	if math.IsNaN(p.MinConfidence) || p.MinConfidence < 0 || p.MinConfidence > 1 {
 		return errors.New("selection: min confidence must be within [0,1]")
 	}
 	if p.WeightMetric != "" && !p.WeightDirection.Valid() {

@@ -23,6 +23,17 @@ Commands:
 | `go run ./cmd/phlogognosis-agent -config <file>` | Selection agent helper for external proxy engines |
 | `go run ./cmd/phlogo-e2e` | E2E helper; see command flags in source |
 
+## Numeric safety in selection
+
+Selection treats NaN and ±Inf as unusable measurement values: only fresh
+finite observations are aggregated, and non-finite metric values never satisfy
+hard constraints, never order ahead of usable values, never raise confidence
+or change weights, never enter relative-gain/hysteresis comparisons, and never
+count as runtime-health success or failure evidence. Raw
+`domain.Observation` values may still carry NaN/±Inf (the domain contract is
+unchanged); `DecisionEngine` filters them at the selection boundary. See
+`docs/pareto-optimization-report.md` §2.6.
+
 ## Selection engine constructor compatibility
 
 `selection.NewDecisionEngine(policies, cfg)` keeps its original single-return

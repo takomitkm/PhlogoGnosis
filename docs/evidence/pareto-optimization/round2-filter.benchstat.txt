@@ -1,0 +1,559 @@
+                                                                │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt     │
+                                                                │            sec/op            │    sec/op     vs base               │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                  317.35µ ± ∞ ¹   10.07µ ± ∞ ¹  -96.83% (p=0.008 n=5)
+ParetoFilter/n16_m2_random_miss000_mixed-16                                     153.770µ ± ∞ ¹   9.977µ ± ∞ ¹  -93.51% (p=0.008 n=5)
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                             88.946µ ± ∞ ¹   7.319µ ± ∞ ¹  -91.77% (p=0.008 n=5)
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                 186.263µ ± ∞ ¹   9.302µ ± ∞ ¹  -95.01% (p=0.008 n=5)
+ParetoFilter/n16_m4_random_miss000_mixed-16                                     145.049µ ± ∞ ¹   7.300µ ± ∞ ¹  -94.97% (p=0.008 n=5)
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                             84.672µ ± ∞ ¹   6.197µ ± ∞ ¹  -92.68% (p=0.008 n=5)
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                 346.323µ ± ∞ ¹   9.839µ ± ∞ ¹  -97.16% (p=0.008 n=5)
+ParetoFilter/n16_m8_random_miss000_mixed-16                                     115.800µ ± ∞ ¹   7.733µ ± ∞ ¹  -93.32% (p=0.008 n=5)
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                             99.414µ ± ∞ ¹   7.430µ ± ∞ ¹  -92.53% (p=0.008 n=5)
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                 3342.32µ ± ∞ ¹   23.80µ ± ∞ ¹  -99.29% (p=0.008 n=5)
+ParetoFilter/n64_m2_random_miss000_mixed-16                                     2114.16µ ± ∞ ¹   29.56µ ± ∞ ¹  -98.60% (p=0.008 n=5)
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                            1029.01µ ± ∞ ¹   33.70µ ± ∞ ¹  -96.72% (p=0.008 n=5)
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                 1416.77µ ± ∞ ¹   29.32µ ± ∞ ¹  -97.93% (p=0.008 n=5)
+ParetoFilter/n64_m4_random_miss000_mixed-16                                      703.66µ ± ∞ ¹   33.10µ ± ∞ ¹  -95.30% (p=0.008 n=5)
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                             282.15µ ± ∞ ¹   30.79µ ± ∞ ¹  -89.09% (p=0.008 n=5)
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                 1154.14µ ± ∞ ¹   34.51µ ± ∞ ¹  -97.01% (p=0.008 n=5)
+ParetoFilter/n64_m8_random_miss000_mixed-16                                      525.63µ ± ∞ ¹   37.84µ ± ∞ ¹  -92.80% (p=0.008 n=5)
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                             400.13µ ± ∞ ¹   34.67µ ± ∞ ¹  -91.34% (p=0.008 n=5)
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                               10225.39µ ± ∞ ¹   83.24µ ± ∞ ¹  -99.19% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_mixed-16                                   10060.12µ ± ∞ ¹   88.69µ ± ∞ ¹  -99.12% (p=0.008 n=5)
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                            8338.6µ ± ∞ ¹   363.3µ ± ∞ ¹  -95.64% (p=0.008 n=5)
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                18638.3µ ± ∞ ¹   152.7µ ± ∞ ¹  -99.18% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss000_mixed-16                                    10578.0µ ± ∞ ¹   162.4µ ± ∞ ¹  -98.46% (p=0.008 n=5)
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                            7545.4µ ± ∞ ¹   392.3µ ± ∞ ¹  -94.80% (p=0.008 n=5)
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                30877.7µ ± ∞ ¹   211.4µ ± ∞ ¹  -99.32% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_mixed-16                                     8270.8µ ± ∞ ¹   508.3µ ± ∞ ¹  -93.85% (p=0.008 n=5)
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                            5730.2µ ± ∞ ¹   431.0µ ± ∞ ¹  -92.48% (p=0.008 n=5)
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                              187794.9µ ± ∞ ¹   463.0µ ± ∞ ¹  -99.75% (p=0.008 n=5)
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                  134075.0µ ± ∞ ¹   597.0µ ± ∞ ¹  -99.55% (p=0.008 n=5)
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                          90173.6µ ± ∞ ¹   993.2µ ± ∞ ¹  -98.90% (p=0.008 n=5)
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                              219096.3µ ± ∞ ¹   381.9µ ± ∞ ¹  -99.83% (p=0.008 n=5)
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                  123680.2µ ± ∞ ¹   448.2µ ± ∞ ¹  -99.64% (p=0.008 n=5)
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                           97.934m ± ∞ ¹   2.974m ± ∞ ¹  -96.96% (p=0.008 n=5)
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                              414984.8µ ± ∞ ¹   804.0µ ± ∞ ¹  -99.81% (p=0.008 n=5)
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                   131.986m ± ∞ ¹   5.228m ± ∞ ¹  -96.04% (p=0.008 n=5)
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                           98.335m ± ∞ ¹   6.137m ± ∞ ¹  -93.76% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_lower-16                                    12233.9µ ± ∞ ¹   113.0µ ± ∞ ¹  -99.08% (p=0.008 n=5)
+ParetoFilter/n256_m3_random_miss000_lower-16                                    10079.5µ ± ∞ ¹   131.2µ ± ∞ ¹  -98.70% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_lower-16                                     8494.9µ ± ∞ ¹   486.5µ ± ∞ ¹  -94.27% (p=0.008 n=5)
+ParetoFilter/n256_m16_random_miss000_lower-16                                   10345.3µ ± ∞ ¹   889.5µ ± ∞ ¹  -91.40% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss001_lower-16                                     7652.0µ ± ∞ ¹   105.3µ ± ∞ ¹  -98.62% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss005_lower-16                                     6372.3µ ± ∞ ¹   107.9µ ± ∞ ¹  -98.31% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss010_lower-16                                     5135.2µ ± ∞ ¹   113.4µ ± ∞ ¹  -97.79% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss025_lower-16                                    4332.79µ ± ∞ ¹   77.82µ ± ∞ ¹  -98.20% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss050_lower-16                                    4463.82µ ± ∞ ¹   72.22µ ± ∞ ¹  -98.38% (p=0.008 n=5)
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                     9901.3µ ± ∞ ¹   121.0µ ± ∞ ¹  -98.78% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                           9145.8µ ± ∞ ¹   122.4µ ± ∞ ¹  -98.66% (p=0.008 n=5)
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                  5703.3µ ± ∞ ¹   962.3µ ± ∞ ¹  -83.13% (p=0.008 n=5)
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                      6902.8µ ± ∞ ¹   129.7µ ± ∞ ¹  -98.12% (p=0.008 n=5)
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                        481.57µ ± ∞ ¹   38.68µ ± ∞ ¹  -91.97% (p=0.008 n=5)
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                        569.28µ ± ∞ ¹   34.13µ ± ∞ ¹  -94.01% (p=0.008 n=5)
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                        555.35µ ± ∞ ¹   37.49µ ± ∞ ¹  -93.25% (p=0.008 n=5)
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                      31123.0µ ± ∞ ¹   105.2µ ± ∞ ¹  -99.66% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                      21916.9µ ± ∞ ¹   101.7µ ± ∞ ¹  -99.54% (p=0.008 n=5)
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                      18727.7µ ± ∞ ¹   259.0µ ± ∞ ¹  -98.62% (p=0.008 n=5)
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                    179468.3µ ± ∞ ¹   532.9µ ± ∞ ¹  -99.70% (p=0.008 n=5)
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                    148587.3µ ± ∞ ¹   533.9µ ± ∞ ¹  -99.64% (p=0.008 n=5)
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                    235852.4µ ± ∞ ¹   720.7µ ± ∞ ¹  -99.69% (p=0.008 n=5)
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  139.26µ ± ∞ ¹   82.56µ ± ∞ ¹  -40.72% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         135.19µ ± ∞ ¹   77.94µ ± ∞ ¹  -42.35% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              129.22µ ± ∞ ¹   75.26µ ± ∞ ¹  -41.75% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                   761.6µ ± ∞ ¹   327.4µ ± ∞ ¹  -57.01% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                          639.7µ ± ∞ ¹   669.7µ ± ∞ ¹        ~ (p=0.841 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                               967.9µ ± ∞ ¹   464.3µ ± ∞ ¹  -52.03% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                  6.990m ± ∞ ¹   2.074m ± ∞ ¹  -70.33% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                         5.770m ± ∞ ¹   2.533m ± ∞ ¹  -56.10% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                             10.306m ± ∞ ¹   1.941m ± ∞ ¹  -81.17% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                 10.031m ± ∞ ¹   2.122m ± ∞ ¹  -78.85% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                  6.027m ± ∞ ¹   2.220m ± ∞ ¹  -63.17% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                         7.385m ± ∞ ¹   2.065m ± ∞ ¹  -72.04% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                         9.575m ± ∞ ¹   3.572m ± ∞ ¹  -62.69% (p=0.008 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                       10.040m ± ∞ ¹   4.373m ± ∞ ¹  -56.44% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                    53.86µ ± ∞ ¹   30.39µ ± ∞ ¹  -43.57% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                    55.60µ ± ∞ ¹   81.98µ ± ∞ ¹        ~ (p=0.690 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                    69.67µ ± ∞ ¹   60.74µ ± ∞ ¹  -12.82% (p=0.032 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                    486.0µ ± ∞ ¹   148.7µ ± ∞ ¹  -69.40% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                    838.4µ ± ∞ ¹   163.5µ ± ∞ ¹  -80.50% (p=0.032 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                   1348.8µ ± ∞ ¹   244.4µ ± ∞ ¹  -81.88% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                   9.557m ± ∞ ¹   1.001m ± ∞ ¹  -89.52% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                  6795.9µ ± ∞ ¹   643.2µ ± ∞ ¹  -90.53% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   8.782m ± ∞ ¹   1.152m ± ∞ ¹  -86.88% (p=0.008 n=5)
+geomean                                                                           3.652m         169.1µ        -95.37%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                                │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt      │
+                                                                │         dominates/op         │ dominates/op  vs base                │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                    240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_random_miss000_mixed-16                                        240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                               240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                    240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_random_miss000_mixed-16                                        240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                               240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                    240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_random_miss000_mixed-16                                        240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                               240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                   4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_random_miss000_mixed-16                                       4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                              4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                   4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_random_miss000_mixed-16                                       4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                              4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                   4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_random_miss000_mixed-16                                       4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                              4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_mixed-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                             65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss000_mixed-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                             65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_mixed-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                             65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                                 1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                     1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                            1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                                 1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                     1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                            1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                                 1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                     1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                            1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m3_random_miss000_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m16_random_miss000_lower-16                                     65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss001_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss005_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss010_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss025_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss050_lower-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                            65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                   65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                       65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                         4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                         4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                         4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                        65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                        65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                        65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                       1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                       1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                       1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                    240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                           240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                                240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                   4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                          4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                               4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                         65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                              65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                  65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                         65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                         65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                        65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                     240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                     240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                     240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                    4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                    4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                    4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                   65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                   65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                           18.78k         18.78k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt     │
+                                                                │          front-size          │ front-size   vs base                │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                    1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_random_miss000_mixed-16                                        3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                               16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                    1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_random_miss000_mixed-16                                        9.000 ± ∞ ¹   9.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                               16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                    3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_random_miss000_mixed-16                                        16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                               16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                    1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_random_miss000_mixed-16                                        4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                               53.00 ± ∞ ¹   53.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                    1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_random_miss000_mixed-16                                        20.00 ± ∞ ¹   20.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                               63.00 ± ∞ ¹   63.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                    3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_random_miss000_mixed-16                                        57.00 ± ∞ ¹   57.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                               64.00 ± ∞ ¹   64.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                                   2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_mixed-16                                       6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                              114.0 ± ∞ ¹   114.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                   2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss000_mixed-16                                       38.00 ± ∞ ¹   38.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                              219.0 ± ∞ ¹   219.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                   2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_mixed-16                                       180.0 ± ∞ ¹   180.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                              255.0 ± ∞ ¹   255.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                                  1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                      3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                             191.0 ± ∞ ¹   191.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                                  3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                      87.00 ± ∞ ¹   87.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                             643.0 ± ∞ ¹   643.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                                  18.00 ± ∞ ¹   18.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                      554.0 ± ∞ ¹   554.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                             989.0 ± ∞ ¹   989.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_lower-16                                       5.000 ± ∞ ¹   5.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m3_random_miss000_lower-16                                       12.00 ± ∞ ¹   12.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_lower-16                                       180.0 ± ∞ ¹   180.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m16_random_miss000_lower-16                                      255.0 ± ∞ ¹   255.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss001_lower-16                                       47.00 ± ∞ ¹   47.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss005_lower-16                                       88.00 ± ∞ ¹   88.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss010_lower-16                                       114.0 ± ∞ ¹   114.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss025_lower-16                                       210.0 ± ∞ ¹   210.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss050_lower-16                                       252.0 ± ∞ ¹   252.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                       1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                             10.00 ± ∞ ¹   10.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                    224.0 ± ∞ ¹   224.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                        4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                          10.00 ± ∞ ¹   10.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                          23.00 ± ∞ ¹   23.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                          34.00 ± ∞ ¹   34.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                         30.00 ± ∞ ¹   30.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                         51.00 ± ∞ ¹   51.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                         117.0 ± ∞ ¹   117.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                        118.0 ± ∞ ¹   118.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                        210.0 ± ∞ ¹   210.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                        420.0 ± ∞ ¹   420.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                    6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                           16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                                2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                    17.00 ± ∞ ¹   17.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                           60.00 ± ∞ ¹   60.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                                2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                   27.00 ± ∞ ¹   27.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                          211.0 ± ∞ ¹   211.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                               4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                   91.00 ± ∞ ¹   91.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                   208.0 ± ∞ ¹   208.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                          115.0 ± ∞ ¹   115.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                          252.0 ± ∞ ¹   252.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                         256.0 ± ∞ ¹   256.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                     1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                     6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                     16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                     6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                     17.00 ± ∞ ¹   17.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                     55.00 ± ∞ ¹   55.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                    5.000 ± ∞ ¹   5.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                    27.00 ± ∞ ¹   27.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                    192.0 ± ∞ ¹   192.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                            23.92         23.92        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                │ /home/takomi/round2_base.txt │      /home/takomi/round2_opt.txt      │
+                                                                │        metric-cmp/op         │ metric-cmp/op  vs base                │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                    360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_random_miss000_mixed-16                                        360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                               360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                    594.0 ± ∞ ¹     594.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_random_miss000_mixed-16                                        448.0 ± ∞ ¹     448.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                               361.0 ± ∞ ¹     361.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                   1.046k ± ∞ ¹    1.046k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_random_miss000_mixed-16                                        426.0 ± ∞ ¹     426.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                               360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                   6.049k ± ∞ ¹    6.049k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_random_miss000_mixed-16                                       6.048k ± ∞ ¹    6.048k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                              6.048k ± ∞ ¹    6.048k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                   9.924k ± ∞ ¹    9.924k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_random_miss000_mixed-16                                       7.421k ± ∞ ¹    7.421k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                              6.072k ± ∞ ¹    6.072k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                   17.61k ± ∞ ¹    17.61k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_random_miss000_mixed-16                                       8.170k ± ∞ ¹    8.170k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                              6.070k ± ∞ ¹    6.070k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                                  97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_mixed-16                                      97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                             97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                  160.9k ± ∞ ¹    160.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss000_mixed-16                                      123.1k ± ∞ ¹    123.1k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                             98.34k ± ∞ ¹    98.34k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                  284.1k ± ∞ ¹    284.1k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_mixed-16                                      128.8k ± ∞ ¹    128.8k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                             98.43k ± ∞ ¹    98.43k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                                 1.571M ± ∞ ¹    1.571M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                     1.571M ± ∞ ¹    1.571M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                            1.571M ± ∞ ¹    1.571M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                                 2.582M ± ∞ ¹    2.582M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                     1.965M ± ∞ ¹    1.965M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                            1.578M ± ∞ ¹    1.578M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                                 4.557M ± ∞ ¹    4.557M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                     2.083M ± ∞ ¹    2.083M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                            1.580M ± ∞ ¹    1.580M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_random_miss000_lower-16                                      97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m3_random_miss000_lower-16                                      114.5k ± ∞ ¹    114.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_random_miss000_lower-16                                      129.5k ± ∞ ¹    129.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m16_random_miss000_lower-16                                     131.9k ± ∞ ¹    131.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss001_lower-16                                      121.0k ± ∞ ¹    121.0k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss005_lower-16                                      114.9k ± ∞ ¹    114.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss010_lower-16                                      106.0k ± ∞ ¹    106.0k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss025_lower-16                                      89.90k ± ∞ ¹    89.90k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_random_miss050_lower-16                                      74.69k ± ∞ ¹    74.69k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                      163.2k ± ∞ ¹    163.2k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                            147.7k ± ∞ ¹    147.7k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                   137.2k ± ∞ ¹    137.2k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                       130.4k ± ∞ ¹    130.4k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                         5.743k ± ∞ ¹    5.743k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                         8.146k ± ∞ ¹    8.146k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                         10.34k ± ∞ ¹    10.34k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                        95.17k ± ∞ ¹    95.17k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                        134.0k ± ∞ ¹    134.0k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                        176.7k ± ∞ ¹    176.7k ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                       1.509M ± ∞ ¹    1.509M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                       2.148M ± ∞ ¹    2.148M ± ∞ ¹       ~ (p=1.000 n=5) ²
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                       2.858M ± ∞ ¹    2.858M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                    478.0 ± ∞ ¹     478.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                           361.0 ± ∞ ¹     361.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                                589.0 ± ∞ ¹     589.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                   7.549k ± ∞ ¹    7.549k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                          6.082k ± ∞ ¹    6.082k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                               9.948k ± ∞ ¹    9.948k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                  122.5k ± ∞ ¹    122.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                         98.42k ± ∞ ¹    98.42k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                              160.9k ± ∞ ¹    160.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                  114.9k ± ∞ ¹    114.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                  88.06k ± ∞ ¹    88.06k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                         97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                         98.52k ± ∞ ¹    98.52k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                        98.46k ± ∞ ¹    98.46k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                     360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                     478.0 ± ∞ ¹     478.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                     471.0 ± ∞ ¹     471.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                    6.048k ± ∞ ¹    6.048k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                    7.549k ± ∞ ¹    7.549k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                    8.360k ± ∞ ¹    8.360k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                   97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                   122.5k ± ∞ ¹    122.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   129.6k ± ∞ ¹    129.6k ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                           34.75k          34.75k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt      │
+                                                                │             B/op             │     B/op       vs base               │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                  26.03Ki ± ∞ ¹   10.72Ki ± ∞ ¹  -58.83% (p=0.008 n=5)
+ParetoFilter/n16_m2_random_miss000_mixed-16                                      15.66Ki ± ∞ ¹   10.50Ki ± ∞ ¹  -32.93% (p=0.008 n=5)
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                             7.000Ki ± ∞ ¹   7.250Ki ± ∞ ¹   +3.57% (p=0.008 n=5)
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                  25.83Ki ± ∞ ¹   10.97Ki ± ∞ ¹  -57.53% (p=0.008 n=5)
+ParetoFilter/n16_m4_random_miss000_mixed-16                                     10.000Ki ± ∞ ¹   9.094Ki ± ∞ ¹   -9.06% (p=0.008 n=5)
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                             7.000Ki ± ∞ ¹   7.500Ki ± ∞ ¹   +7.14% (p=0.008 n=5)
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                  25.20Ki ± ∞ ¹   11.31Ki ± ∞ ¹  -55.11% (p=0.008 n=5)
+ParetoFilter/n16_m8_random_miss000_mixed-16                                      7.000Ki ± ∞ ¹   8.062Ki ± ∞ ¹  +15.18% (p=0.008 n=5)
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                             7.000Ki ± ∞ ¹   8.062Ki ± ∞ ¹  +15.18% (p=0.008 n=5)
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                 339.19Ki ± ∞ ¹   43.97Ki ± ∞ ¹  -87.04% (p=0.008 n=5)
+ParetoFilter/n64_m2_random_miss000_mixed-16                                     188.86Ki ± ∞ ¹   43.64Ki ± ∞ ¹  -76.89% (p=0.008 n=5)
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                             32.31Ki ± ∞ ¹   32.28Ki ± ∞ ¹   -0.10% (p=0.008 n=5)
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                 329.98Ki ± ∞ ¹   44.97Ki ± ∞ ¹  -86.37% (p=0.008 n=5)
+ParetoFilter/n64_m4_random_miss000_mixed-16                                      66.08Ki ± ∞ ¹   42.89Ki ± ∞ ¹  -35.09% (p=0.008 n=5)
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                             28.56Ki ± ∞ ¹   30.42Ki ± ∞ ¹   +6.51% (p=0.008 n=5)
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                 326.89Ki ± ∞ ¹   46.81Ki ± ∞ ¹  -85.68% (p=0.008 n=5)
+ParetoFilter/n64_m8_random_miss000_mixed-16                                      32.91Ki ± ∞ ¹   33.91Ki ± ∞ ¹   +3.04% (p=0.008 n=5)
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                             28.38Ki ± ∞ ¹   32.31Ki ± ∞ ¹  +13.88% (p=0.008 n=5)
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                                5064.9Ki ± ∞ ¹   174.1Ki ± ∞ ¹  -96.56% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_mixed-16                                    2846.0Ki ± ∞ ¹   173.7Ki ± ∞ ¹  -93.90% (p=0.008 n=5)
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                            171.7Ki ± ∞ ¹   145.9Ki ± ∞ ¹  -15.04% (p=0.008 n=5)
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                4934.6Ki ± ∞ ¹   178.1Ki ± ∞ ¹  -96.39% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss000_mixed-16                                     832.1Ki ± ∞ ¹   174.2Ki ± ∞ ¹  -79.07% (p=0.008 n=5)
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                            124.5Ki ± ∞ ¹   130.4Ki ± ∞ ¹   +4.71% (p=0.008 n=5)
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                4859.5Ki ± ∞ ¹   186.2Ki ± ∞ ¹  -96.17% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_mixed-16                                     162.5Ki ± ∞ ¹   150.7Ki ± ∞ ¹   -7.23% (p=0.008 n=5)
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                            110.6Ki ± ∞ ¹   126.7Ki ± ∞ ¹  +14.63% (p=0.008 n=5)
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                              78175.8Ki ± ∞ ¹   689.7Ki ± ∞ ¹  -99.12% (p=0.008 n=5)
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                  42282.0Ki ± ∞ ¹   689.5Ki ± ∞ ¹  -98.37% (p=0.008 n=5)
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                          1294.9Ki ± ∞ ¹   668.9Ki ± ∞ ¹  -48.34% (p=0.008 n=5)
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                              76545.9Ki ± ∞ ¹   705.5Ki ± ∞ ¹  -99.08% (p=0.008 n=5)
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                  10881.3Ki ± ∞ ¹   696.3Ki ± ∞ ¹  -93.60% (p=0.008 n=5)
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                           626.1Ki ± ∞ ¹   579.5Ki ± ∞ ¹   -7.45% (p=0.008 n=5)
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                              75364.9Ki ± ∞ ¹   735.9Ki ± ∞ ¹  -99.02% (p=0.008 n=5)
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                   1219.6Ki ± ∞ ¹   621.3Ki ± ∞ ¹  -49.06% (p=0.008 n=5)
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                           451.6Ki ± ∞ ¹   513.7Ki ± ∞ ¹  +13.76% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_lower-16                                    2737.5Ki ± ∞ ¹   173.8Ki ± ∞ ¹  -93.65% (p=0.008 n=5)
+ParetoFilter/n256_m3_random_miss000_lower-16                                    1399.9Ki ± ∞ ¹   175.0Ki ± ∞ ¹  -87.50% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_lower-16                                     163.4Ki ± ∞ ¹   150.7Ki ± ∞ ¹   -7.78% (p=0.008 n=5)
+ParetoFilter/n256_m16_random_miss000_lower-16                                    110.6Ki ± ∞ ¹   142.8Ki ± ∞ ¹  +29.15% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss001_lower-16                                     789.9Ki ± ∞ ¹   173.2Ki ± ∞ ¹  -78.08% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss005_lower-16                                     553.4Ki ± ∞ ¹   168.5Ki ± ∞ ¹  -69.56% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss010_lower-16                                     384.7Ki ± ∞ ¹   149.2Ki ± ∞ ¹  -61.20% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss025_lower-16                                     158.3Ki ± ∞ ¹   129.9Ki ± ∞ ¹  -17.95% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss050_lower-16                                     112.2Ki ± ∞ ¹   117.5Ki ± ∞ ¹   +4.71% (p=0.008 n=5)
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                    5184.8Ki ± ∞ ¹   178.2Ki ± ∞ ¹  -96.56% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                          3470.3Ki ± ∞ ¹   177.2Ki ± ∞ ¹  -94.89% (p=0.008 n=5)
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                  257.7Ki ± ∞ ¹   125.8Ki ± ∞ ¹  -51.17% (p=0.008 n=5)
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                     1376.4Ki ± ∞ ¹   177.9Ki ± ∞ ¹  -87.08% (p=0.008 n=5)
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                       240.66Ki ± ∞ ¹   42.95Ki ± ∞ ¹  -82.15% (p=0.008 n=5)
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                       150.92Ki ± ∞ ¹   42.47Ki ± ∞ ¹  -71.86% (p=0.008 n=5)
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                        85.23Ki ± ∞ ¹   39.23Ki ± ∞ ¹  -53.97% (p=0.008 n=5)
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                      3397.4Ki ± ∞ ¹   171.0Ki ± ∞ ¹  -94.97% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                      2515.5Ki ± ∞ ¹   172.5Ki ± ∞ ¹  -93.14% (p=0.008 n=5)
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                      1212.1Ki ± ∞ ¹   157.0Ki ± ∞ ¹  -87.05% (p=0.008 n=5)
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                    52150.4Ki ± ∞ ¹   676.9Ki ± ∞ ¹  -98.70% (p=0.008 n=5)
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                    35198.0Ki ± ∞ ¹   681.5Ki ± ∞ ¹  -98.06% (p=0.008 n=5)
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                    19064.6Ki ± ∞ ¹   690.0Ki ± ∞ ¹  -96.38% (p=0.008 n=5)
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  61.41Ki ± ∞ ¹   58.73Ki ± ∞ ¹   -4.36% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         54.60Ki ± ∞ ¹   55.10Ki ± ∞ ¹   +0.91% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              73.87Ki ± ∞ ¹   59.11Ki ± ∞ ¹  -19.99% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                  274.3Ki ± ∞ ¹   231.7Ki ± ∞ ¹  -15.53% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                         215.2Ki ± ∞ ¹   217.1Ki ± ∞ ¹   +0.85% (p=0.008 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                              522.6Ki ± ∞ ¹   234.3Ki ± ∞ ¹  -55.16% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                1637.6Ki ± ∞ ¹   934.7Ki ± ∞ ¹  -42.92% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                        874.8Ki ± ∞ ¹   880.2Ki ± ∞ ¹   +0.61% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                            5705.0Ki ± ∞ ¹   937.9Ki ± ∞ ¹  -83.56% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                1323.6Ki ± ∞ ¹   924.9Ki ± ∞ ¹  -30.13% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                 921.6Ki ± ∞ ¹   867.5Ki ± ∞ ¹   -5.87% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                        919.8Ki ± ∞ ¹   898.0Ki ± ∞ ¹   -2.36% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                        1.215Mi ± ∞ ¹   1.230Mi ± ∞ ¹   +1.28% (p=0.008 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                       1.959Mi ± ∞ ¹   1.988Mi ± ∞ ¹   +1.47% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                   47.14Ki ± ∞ ¹   37.61Ki ± ∞ ¹  -20.22% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                   40.58Ki ± ∞ ¹   37.91Ki ± ∞ ¹   -6.58% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                   51.39Ki ± ∞ ¹   52.39Ki ± ∞ ¹   +1.95% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                   282.4Ki ± ∞ ¹   146.6Ki ± ∞ ¹  -48.08% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                   189.5Ki ± ∞ ¹   147.0Ki ± ∞ ¹  -22.44% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                   203.2Ki ± ∞ ¹   206.3Ki ± ∞ ¹   +1.53% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                 2939.7Ki ± ∞ ¹   577.9Ki ± ∞ ¹  -80.34% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                 1283.1Ki ± ∞ ¹   581.5Ki ± ∞ ¹  -54.68% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                  820.3Ki ± ∞ ¹   817.5Ki ± ∞ ¹   -0.34% (p=0.008 n=5)
+geomean                                                                          442.8Ki         136.8Ki        -69.10%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                                │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt      │
+                                                                │          allocs/op           │  allocs/op    vs base                │
+ParetoFilter/n16_m2_correlated_miss000_mixed-16                                   196.00 ± ∞ ¹    40.00 ± ∞ ¹   -79.59% (p=0.008 n=5)
+ParetoFilter/n16_m2_random_miss000_mixed-16                                       104.00 ± ∞ ¹    36.00 ± ∞ ¹   -65.38% (p=0.008 n=5)
+ParetoFilter/n16_m2_anti-correlated_miss000_mixed-16                               2.000 ± ∞ ¹    5.000 ± ∞ ¹  +150.00% (p=0.008 n=5)
+ParetoFilter/n16_m4_correlated_miss000_mixed-16                                   195.00 ± ∞ ¹    40.00 ± ∞ ¹   -79.49% (p=0.008 n=5)
+ParetoFilter/n16_m4_random_miss000_mixed-16                                        42.00 ± ∞ ¹    23.00 ± ∞ ¹   -45.24% (p=0.008 n=5)
+ParetoFilter/n16_m4_anti-correlated_miss000_mixed-16                               2.000 ± ∞ ¹    5.000 ± ∞ ¹  +150.00% (p=0.008 n=5)
+ParetoFilter/n16_m8_correlated_miss000_mixed-16                                   186.00 ± ∞ ¹    37.00 ± ∞ ¹   -80.11% (p=0.008 n=5)
+ParetoFilter/n16_m8_random_miss000_mixed-16                                        2.000 ± ∞ ¹    6.000 ± ∞ ¹  +200.00% (p=0.008 n=5)
+ParetoFilter/n16_m8_anti-correlated_miss000_mixed-16                               2.000 ± ∞ ¹    6.000 ± ∞ ¹  +200.00% (p=0.008 n=5)
+ParetoFilter/n64_m2_correlated_miss000_mixed-16                                   2416.0 ± ∞ ¹    140.0 ± ∞ ¹   -94.21% (p=0.008 n=5)
+ParetoFilter/n64_m2_random_miss000_mixed-16                                       1355.0 ± ∞ ¹    134.0 ± ∞ ¹   -90.11% (p=0.008 n=5)
+ParetoFilter/n64_m2_anti-correlated_miss000_mixed-16                               50.00 ± ∞ ¹    34.00 ± ∞ ¹   -32.00% (p=0.008 n=5)
+ParetoFilter/n64_m4_correlated_miss000_mixed-16                                   2348.0 ± ∞ ¹    140.0 ± ∞ ¹   -94.04% (p=0.008 n=5)
+ParetoFilter/n64_m4_random_miss000_mixed-16                                        389.0 ± ∞ ¹    102.0 ± ∞ ¹   -73.78% (p=0.008 n=5)
+ParetoFilter/n64_m4_anti-correlated_miss000_mixed-16                               6.000 ± ∞ ¹   10.000 ± ∞ ¹   +66.67% (p=0.008 n=5)
+ParetoFilter/n64_m8_correlated_miss000_mixed-16                                   2328.0 ± ∞ ¹    137.0 ± ∞ ¹   -94.12% (p=0.008 n=5)
+ParetoFilter/n64_m8_random_miss000_mixed-16                                        55.00 ± ∞ ¹    26.00 ± ∞ ¹   -52.73% (p=0.008 n=5)
+ParetoFilter/n64_m8_anti-correlated_miss000_mixed-16                               2.000 ± ∞ ¹    8.000 ± ∞ ¹  +300.00% (p=0.008 n=5)
+ParetoFilter/n256_m2_correlated_miss000_mixed-16                                 34034.0 ± ∞ ¹    524.0 ± ∞ ¹   -98.46% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_mixed-16                                     19425.0 ± ∞ ¹    516.0 ± ∞ ¹   -97.34% (p=0.008 n=5)
+ParetoFilter/n256_m2_anti-correlated_miss000_mixed-16                              764.0 ± ∞ ¹    299.0 ± ∞ ¹   -60.86% (p=0.008 n=5)
+ParetoFilter/n256_m4_correlated_miss000_mixed-16                                 33152.0 ± ∞ ¹    524.0 ± ∞ ¹   -98.42% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss000_mixed-16                                      5726.0 ± ∞ ¹    452.0 ± ∞ ¹   -92.11% (p=0.008 n=5)
+ParetoFilter/n256_m4_anti-correlated_miss000_mixed-16                             144.00 ± ∞ ¹    88.00 ± ∞ ¹   -38.89% (p=0.008 n=5)
+ParetoFilter/n256_m8_correlated_miss000_mixed-16                                 32666.0 ± ∞ ¹    525.0 ± ∞ ¹   -98.39% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_mixed-16                                       519.0 ± ∞ ¹    168.0 ± ∞ ¹   -67.63% (p=0.008 n=5)
+ParetoFilter/n256_m8_anti-correlated_miss000_mixed-16                              6.000 ± ∞ ¹   11.000 ± ∞ ¹   +83.33% (p=0.008 n=5)
+ParetoFilter/n1024_m2_correlated_miss000_mixed-16                               520.433k ± ∞ ¹   2.064k ± ∞ ¹   -99.60% (p=0.008 n=5)
+ParetoFilter/n1024_m2_random_miss000_mixed-16                                   280.044k ± ∞ ¹   2.060k ± ∞ ¹   -99.26% (p=0.008 n=5)
+ParetoFilter/n1024_m2_anti-correlated_miss000_mixed-16                            8.564k ± ∞ ¹   1.684k ± ∞ ¹   -80.34% (p=0.008 n=5)
+ParetoFilter/n1024_m4_correlated_miss000_mixed-16                               508.002k ± ∞ ¹   2.060k ± ∞ ¹   -99.59% (p=0.008 n=5)
+ParetoFilter/n1024_m4_random_miss000_mixed-16                                    73.557k ± ∞ ¹   1.892k ± ∞ ¹   -97.43% (p=0.008 n=5)
+ParetoFilter/n1024_m4_anti-correlated_miss000_mixed-16                            1988.0 ± ∞ ¹    779.0 ± ∞ ¹   -60.81% (p=0.008 n=5)
+ParetoFilter/n1024_m8_correlated_miss000_mixed-16                               498.951k ± ∞ ¹   2.031k ± ∞ ¹   -99.59% (p=0.008 n=5)
+ParetoFilter/n1024_m8_random_miss000_mixed-16                                     6624.0 ± ∞ ¹    958.0 ± ∞ ¹   -85.54% (p=0.008 n=5)
+ParetoFilter/n1024_m8_anti-correlated_miss000_mixed-16                            122.00 ± ∞ ¹    84.00 ± ∞ ¹   -31.15% (p=0.008 n=5)
+ParetoFilter/n256_m2_random_miss000_lower-16                                     18673.0 ± ∞ ¹    518.0 ± ∞ ¹   -97.23% (p=0.008 n=5)
+ParetoFilter/n256_m3_random_miss000_lower-16                                      9708.0 ± ∞ ¹    504.0 ± ∞ ¹   -94.81% (p=0.008 n=5)
+ParetoFilter/n256_m8_random_miss000_lower-16                                       498.0 ± ∞ ¹    168.0 ± ∞ ¹   -66.27% (p=0.008 n=5)
+ParetoFilter/n256_m16_random_miss000_lower-16                                      6.000 ± ∞ ¹   11.000 ± ∞ ¹   +83.33% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss001_lower-16                                      5417.0 ± ∞ ¹    434.0 ± ∞ ¹   -91.99% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss005_lower-16                                      3603.0 ± ∞ ¹    352.0 ± ∞ ¹   -90.23% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss010_lower-16                                      2390.0 ± ∞ ¹    299.0 ± ∞ ¹   -87.49% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss025_lower-16                                       467.0 ± ∞ ¹    106.0 ± ∞ ¹   -77.30% (p=0.008 n=5)
+ParetoFilter/n256_m4_random_miss050_lower-16                                       28.00 ± ∞ ¹    18.00 ± ∞ ¹   -35.71% (p=0.008 n=5)
+ParetoFilter/n256_m4_sorted_miss000_mixed-16                                     34924.0 ± ∞ ¹    526.0 ± ∞ ¹   -98.49% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss000_mixed-16                           23315.0 ± ∞ ¹    508.0 ± ∞ ¹   -97.82% (p=0.008 n=5)
+ParetoFilter/n256_m4_duplicate_miss000_mixed-16                                  1256.00 ± ∞ ¹    77.00 ± ∞ ¹   -93.87% (p=0.008 n=5)
+ParetoFilter/n256_m4_chain_miss000_mixed-16                                       9839.0 ± ∞ ¹    520.0 ± ∞ ¹   -94.71% (p=0.008 n=5)
+ParetoFilter/n64_m2_partially-sorted_miss005_lower_biz-16                         1687.0 ± ∞ ¹    122.0 ± ∞ ¹   -92.77% (p=0.008 n=5)
+ParetoFilter/n64_m4_partially-sorted_miss005_lower_biz-16                         995.00 ± ∞ ¹    96.00 ± ∞ ¹   -90.35% (p=0.008 n=5)
+ParetoFilter/n64_m8_partially-sorted_miss005_lower_biz-16                         521.00 ± ∞ ¹    74.00 ± ∞ ¹   -85.80% (p=0.008 n=5)
+ParetoFilter/n256_m2_partially-sorted_miss005_lower_biz-16                       22607.0 ± ∞ ¹    468.0 ± ∞ ¹   -97.93% (p=0.008 n=5)
+ParetoFilter/n256_m4_partially-sorted_miss005_lower_biz-16                       16912.0 ± ∞ ¹    426.0 ± ∞ ¹   -97.48% (p=0.008 n=5)
+ParetoFilter/n256_m8_partially-sorted_miss005_lower_biz-16                        8115.0 ± ∞ ¹    294.0 ± ∞ ¹   -96.38% (p=0.008 n=5)
+ParetoFilter/n1024_m2_partially-sorted_miss005_lower_biz-16                     342.363k ± ∞ ¹   1.830k ± ∞ ¹   -99.47% (p=0.008 n=5)
+ParetoFilter/n1024_m4_partially-sorted_miss005_lower_biz-16                     232.350k ± ∞ ¹   1.646k ± ∞ ¹   -99.29% (p=0.008 n=5)
+ParetoFilter/n1024_m8_partially-sorted_miss005_lower_biz-16                     125.186k ± ∞ ¹   1.227k ± ∞ ¹   -99.02% (p=0.008 n=5)
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                    374.0 ± ∞ ¹    335.0 ± ∞ ¹   -10.43% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                           303.0 ± ∞ ¹    306.0 ± ∞ ¹    +0.99% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                                496.0 ± ∞ ¹    343.0 ± ∞ ¹   -30.85% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                   1.715k ± ∞ ¹   1.280k ± ∞ ¹   -25.36% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                          1.189k ± ∞ ¹   1.189k ± ∞ ¹         ~ (p=0.159 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                               3.533k ± ∞ ¹   1.310k ± ∞ ¹   -62.92% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                 10.722k ± ∞ ¹   5.106k ± ∞ ¹   -52.38% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                         4.813k ± ∞ ¹   4.736k ± ∞ ¹    -1.60% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                             37.816k ± ∞ ¹   5.151k ± ∞ ¹   -86.38% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                  8.300k ± ∞ ¹   4.984k ± ∞ ¹   -39.95% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                  5.310k ± ∞ ¹   4.772k ± ∞ ¹   -10.13% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                         5.095k ± ∞ ¹   4.673k ± ∞ ¹    -8.28% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                         6.696k ± ∞ ¹   6.698k ± ∞ ¹         ~ (p=0.262 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                        9.245k ± ∞ ¹   9.246k ± ∞ ¹         ~ (p=0.849 n=5)
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                     218.0 ± ∞ ¹    111.0 ± ∞ ¹   -49.08% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                     158.0 ± ∞ ¹    119.0 ± ∞ ¹   -24.68% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                     155.0 ± ∞ ¹    158.0 ± ∞ ¹    +1.94% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                    1545.0 ± ∞ ¹    395.0 ± ∞ ¹   -74.43% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                     872.0 ± ∞ ¹    437.0 ± ∞ ¹   -49.89% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                     627.0 ± ∞ ¹    615.0 ± ∞ ¹    -1.91% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                  18.488k ± ∞ ¹   1.551k ± ∞ ¹   -91.61% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                   7.378k ± ∞ ¹   1.763k ± ∞ ¹   -76.10% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   2.696k ± ∞ ¹   2.455k ± ∞ ¹    -8.94% (p=0.008 n=5)
+geomean                                                                           1.576k          283.9         -81.98%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                           │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt     │
+                                                           │           excluded           │  excluded    vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                               10.00 ± ∞ ¹   10.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                      0.000 ± ∞ ¹   0.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                           14.00 ± ∞ ¹   14.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                               47.00 ± ∞ ¹   47.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                      4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                           62.00 ± ∞ ¹   62.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                              229.0 ± ∞ ¹   229.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                     45.00 ± ∞ ¹   45.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                          252.0 ± ∞ ¹   252.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                              173.0 ± ∞ ¹   173.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                              118.0 ± ∞ ¹   118.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                     141.0 ± ∞ ¹   141.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                     4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                    0.000 ± ∞ ¹   0.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                                 ³                +0.00%               ³
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+³ summaries must be >0 to compute geomean
+
+                                                           │ /home/takomi/round2_base.txt │     /home/takomi/round2_opt.txt     │
+                                                           │            ranked            │   ranked     vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                               3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                      3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                           2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                               3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                      3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                           2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                              3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                     3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                          3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                              3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                              3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                     3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                     3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                    3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                       2.831         2.831        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal

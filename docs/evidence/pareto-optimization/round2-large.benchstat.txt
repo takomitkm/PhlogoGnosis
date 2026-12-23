@@ -1,0 +1,41 @@
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │             sec/op             │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                          1.738 ± 140%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                              1.144 ± 140%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                    853.1m ± 149%
+geomean                                                                   1.193
+
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │          dominates/op          │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                           16.77M ± 0%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                               16.77M ± 0%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                      16.77M ± 0%
+geomean                                                                    16.77M
+
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │           front-size           │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                            2.000 ± 0%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                                175.0 ± 0%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                      1.628k ± 0%
+geomean                                                                     82.90
+
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │         metric-cmp/op          │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                           41.36M ± 0%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                               31.46M ± 0%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                      25.28M ± 0%
+geomean                                                                    32.04M
+
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │              B/op              │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                        631.1Mi ± 100%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                            83.15Mi ±  96%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                   3.408Mi ±  23%
+geomean                                                                 56.34Mi
+
+                                                      │ /home/takomi/r2_large_base.txt │
+                                                      │           allocs/op            │
+ParetoLarge/n4096_m4_correlated_miss000_mixed-16                         4.016M ± 100%
+ParetoLarge/n4096_m4_random_miss000_mixed-16                             549.9k ±  99%
+ParetoLarge/n4096_m4_anti-correlated_miss000_mixed-16                    14.29k ±  65%
+geomean                                                                  316.0k

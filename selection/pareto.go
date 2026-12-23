@@ -226,8 +226,10 @@ func dominatesVector(a, b []float64) bool {
 	return strict
 }
 
+// isFiniteMetric reports whether v is neither NaN nor ±Inf. A single exponent
+// bit test keeps the hot ranking comparator cheap and inlines cleanly.
 func isFiniteMetric(v float64) bool {
-	return !math.IsNaN(v) && !math.IsInf(v, 0)
+	return math.Float64bits(v)&0x7ff0000000000000 != 0x7ff0000000000000
 }
 
 // dominates reports whether a strictly dominates b on the configured metrics.

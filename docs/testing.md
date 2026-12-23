@@ -32,10 +32,22 @@ Run fuzzing with:
 go test ./selection -run '^$' -fuzz=FuzzParetoFilter -fuzztime=10s
 ```
 
+`selection/numeric_safety_test.go` covers the finite-value boundary of the
+whole decision pipeline: strict weak ordering of `compareRank`, finite-only
+aggregation/`AggLatest`, confidence, hard-constraint fail-closed behavior,
+relative-gain/hysteresis, weights, runtime health, an end-to-end `Decide`
+regression, a randomized property test and `FuzzDecideNonFinite`.
+`selection/numeric_bench_test.go` contains the numeric-safety benchmarks
+(`BenchmarkAggregateMetric`, `BenchmarkCompareRank`, `BenchmarkSortEvaluated`,
+`BenchmarkAssignWeights`, `BenchmarkRelativeGainLexicographic`,
+`BenchmarkDecisionEngineNonFinite`) over finite/1%/10%/50%/all-invalid
+distributions.
+
 Run the fair benchmarks with:
 
 ```bash
 go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
+go test ./selection -run '^$' -bench 'AggregateMetric|CompareRank|SortEvaluated|AssignWeights|RelativeGain|DecisionEngineNonFinite' -benchmem -count=5
 ```
 
 ## Host-capability tests
