@@ -83,6 +83,26 @@ and modified runs were executed back-to-back on the same machine.
 | `round3-numeric.benchstat.txt` | Round 3 numeric-safety guards: base `095eaa9` vs post-fix, all five distributions |
 | `round3-fair-decide.benchstat.txt` | Round 3 fair `DecidePareto` re-measurement after numeric guards |
 
+## Test / fuzz status (round 4, after DecisionConfig threshold validation)
+
+- `go test ./selection -count=1`: 57 `Test*` functions (+2 `Fuzz*` seed runs),
+  59 PASS / 0 FAIL.
+- `go test ./...` (21 packages): all `ok`.
+- `go test -race ./...`: PASS (exit 0).
+- `gofmt -l .`: empty; `go vet ./...`: PASS; `git diff --check`: clean.
+- Fuzz re-run after round-4 changes: `FuzzParetoFilter` 10s -> 475,476 execs
+  PASS; `FuzzDecideNonFinite` 10s -> 376,525 execs PASS.
+- Benchmark smoke re-run: `go test -run '^$' -bench . -benchtime=1x ./...`
+  PASS; targeted `BenchmarkParetoFilter/BenchmarkDecidePareto/
+  BenchmarkDecisionEngineNonFinite` PASS (finite-input behavior unchanged).
+- Round-4 additions: `TestDecisionConfigValidate`,
+  `TestNewDecisionEngineCheckedRejectsNonFiniteThresholds` (checked + legacy
+  constructors share the error; legacy Decide fails before state mutation),
+  `TestNaNMinConfidenceCannotBypassGate`,
+  `TestNaNMarginCannotBypassSwitchGate`,
+  `TestPolicyFallbackToInvalidConfigRejected`,
+  `TestFiniteConfigBehaviorUnchanged`.
+
 ## Test / fuzz status (round 3, after numeric-safety changes)
 
 - `go test ./selection -count=1`: 51 `Test*` functions (+2 `Fuzz*` targets as

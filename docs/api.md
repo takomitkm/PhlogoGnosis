@@ -25,6 +25,19 @@ Commands:
 
 ## Numeric safety in selection
 
+`DecisionConfig.Validate` rejects non-finite or out-of-range `MinConfidence`
+and `SwitchMargin` (both must be finite and within [0,1]; zero is valid and
+keeps its existing meaning: no confidence gate / any positive gain passes).
+`NewDecisionEngineChecked` returns this error at construction; the legacy
+`NewDecisionEngine` stores it as the engine initialization error and every
+`Decide` call returns it before touching any runtime state, so a NaN
+`MinConfidence` can never bypass the confidence gate (`confidence < NaN` is
+always false) and a NaN `SwitchMargin` can never bypass the switch-margin gate
+(`gain < NaN` is always false). The `config.Config` file layer validates the
+same ranges; even a config source that skips that check is rejected again when
+it reaches the selection engine.
+
+
 Selection treats NaN and ±Inf as unusable measurement values: only fresh
 finite observations are aggregated, and non-finite metric values never satisfy
 hard constraints, never order ahead of usable values, never raise confidence

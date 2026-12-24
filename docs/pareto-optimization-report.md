@@ -129,6 +129,47 @@ aggregation. Round 3 closes the decision boundary; the domain contract is
    never dominate in Pareto; non-finite metric values are never usable in
    constraints, ranking, confidence, gain, weights or runtime health.
 
+### 2.7 DecisionConfig 阈值校验（round 4）
+
+Round 3 封堵了测量值侧的 NaN/±Inf，但 `DecisionConfig.MinConfidence` /
+`SwitchMargin` 本身没有初始化校验，两条绕过路径真实存在：
+
+- `ev.confidence < minConfidence`：`minConfidence=NaN` 时恒 false，低置信候选
+  绕过门槛直接进入 eligible（且 round 3 已过滤 NaN confidence，但 NaN gate
+  本身仍是洞）。
+- `gain < e.cfg.SwitchMargin`：`SwitchMargin=NaN` 时恒 false，不满足切换收益
+  的候选落入 dwell/cooldown/confirmation 分支并可触发切换。
+
+修复（`selection/decision.go`）：
+
+- 新增导出方法 `DecisionConfig.Validate()`：`MinConfidence` 与 `SwitchMargin`
+  必须有限且在 [0,1]（0 合法并保持原语义：无门槛 / 任意正收益通过）。该区间
+  即仓库其他配置面（`config.DecisionConfig.Validate`、mihomo/xray adapter
+  config、`WorkloadPolicy.Validate` 的 policy 级来源）已声明的同源合同，不是
+  新发明；有限值行为不变——但此前从未被强制的越界有限值（负数、>1）现在同样
+  fail closed（它们只会产生"门槛失效/永不切换"类错误行为，从未是被支持的配置）。
+- `newDecisionEngine`（两个公共构造函数共享）在校验失败时返回包装错误
+  `selection: invalid decision configuration: ...`；`NewDecisionEngineChecked`
+  直接返回 (nil, err)，旧 `NewDecisionEngine` 签名不变、错误存 `initErr`，
+  `Decide` 在状态修改前返回——两入口错误语义一致。
+- 策略级回退（`policy.MinConfidence==0 → cfg.MinConfidence`）无需改动：构造期
+  校验保证回退目标自身有效；policy 级值由 `WorkloadPolicy.Validate`（round 3）
+  在 `Register` 时兜住。
+- 端到端：`config.Config` 文件层对 `[0,1]` 的既有检查使用 `<0 || >1` 写法，
+  对 NaN 恒 false（放行）；但 JSON 值最终进入 selection 构造时被上述校验拦截，
+  整条路径 fail closed。本轮未扩大修改 `config.Validate` 的范围（见 §8 剩余风险）。
+
+测试（`selection/numeric_safety_test.go`，round 4）：
+`TestDecisionConfigValidate`（12 项非法 + 4 项合法边界）、
+`TestNewDecisionEngineCheckedRejectsNonFiniteThresholds`（7 组 × checked/legacy
+双入口 + `initErr` 不改状态断言）、
+`TestNaNMinConfidenceCannotBypassGate`（对照：有限 gate 走低置信 Exploration；
+NaN gate 构造失败 / Decide 报初始化错误）、
+`TestNaNMarginCannotBypassSwitchGate`（NaN margin 拒绝构造；有限 margin 行为不
+变）、`TestPolicyFallbackToInvalidConfigRejected`（回退目标必须有效；有限回退
+0.3 正常生效）、`TestFiniteConfigBehaviorUnchanged`（margin 0 / gate 0 行为不
+变）。
+
 ## 3. 论文调研结论（算法比较表，修正版）
 
 | 论文 | 任务 | 复杂度 | 是否适合本仓库 | 主要理由 |
@@ -324,6 +365,9 @@ NaN/±Inf）、`allinvalid`（全部非有限）。
 
 ## 6. 测试体系与验证结果
 
+- **round 4（DecisionConfig 阈值校验）**：见 §2.7；`selection` 包现为 57 个
+  Test + 2 个 Fuzz，59 PASS / 0 FAIL，两个 fuzz 目标 10s 各 475,476 / 376,525
+  execs PASS，`go test -race ./...` 与 benchmark smoke 通过。
 - **单元/差分**：`selection` 包测试（round 2：非有限值 12 用例、Skyline 结构测试、构造器兼容性 2 组、配置 12 组、快照隔离、语义矩阵 20 用例、缺失 8 用例、1500 轮 property 差分、集成测试、bench harness sanity/fair-config 测试；round 3 新增 `numeric_safety_test.go`：compareRank 严格弱序全组合 + 随机多 key、排序稳定性/有限排序兼容、aggregateMetric 有限聚合/AggLatest/溢出/stale、metricConfidence、outcome、约束 fail-closed、策略阈值校验、relativeGain 10 情形、assignWeights、runtime health 恢复/失败计数、Decide 端到端、全无效→Exploration、400 轮 property、`FuzzDecideNonFinite`）。独立 oracle（`referenceDominates`/`referencePareto`）与生产实现不共享判定代码；有限值/缺失值同时与冻结历史 Oracle 差分（1338 用例候选套件），非有限值按新契约由独立 oracle 验证。
 - **Fuzz**：`FuzzParetoFilter -fuzztime=10s`（含 NaN/±Inf 注入）；`FuzzDecideNonFinite -fuzztime=10s`。
 - **race**：`go test -race ./...`。
@@ -380,5 +424,6 @@ go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 - `Observation.Validate()`（domain 合同）仍不拒绝 NaN/Inf——按任务要求未修改；selection 在聚合边界过滤（round 3）。非有限值不再进入可用的 RankValue/排序/约束/confidence/gain/weights/health；若未来要在 domain 层全局拒绝，需要单独设计并影响全部测量/适配器入口。
 - `compareRank` 微基准因每 key 增加两次有限值位测试而变慢（单次比较约 6.6→10.8 ns；64 项排序 +9.9%，完整 Decide 有限数据 +2.8% 不显著）；如需进一步压缩可预计算 usability 位图，但当前绝对成本很小、保持实现简单。
 - 4096 大 n 的 Original 单样本受 `benchtime` 限制（b.N=1，3 轮）；量级可靠、末位有波动，已标注。
+- `config.Config.Validate`（文件层）对 `min_confidence`/`switch_margin` 使用 `<0 || >1`，NaN 会漏过该层（仍会在 selection 构造层被拒）；若要文件层也 fail fast，需要同一轮改动 config 与两个 adapter config 的同形校验，本轮按任务边界未扩。
 - 2D 熵自适应算法未实现（需要实际测量 Range-Partition Entropy 才有依据）；2D 原型保留在 `pareto_candidates_test.go`。
 - `docs/compliance/`（旧 untracked 审计证据）按指示未纳入 PR。

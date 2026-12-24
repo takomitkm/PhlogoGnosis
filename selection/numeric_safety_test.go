@@ -1330,3 +1330,243 @@ func FuzzDecideNonFinite(f *testing.F) {
 		assertFiniteOutput(t, rec)
 	})
 }
+
+// ---------------------------------------------------------------------------
+// DecisionConfig threshold validation (round 4)
+// ---------------------------------------------------------------------------
+
+func TestDecisionConfigValidate(t *testing.T) {
+	base := DefaultDecisionConfig()
+	if err := base.Validate(); err != nil {
+		t.Fatalf("default config rejected: %v", err)
+	}
+	// Zero-value config: MinConfidence=0 and SwitchMargin=0 are legal finite
+	// boundaries with existing meanings (no gate / any gain passes).
+	if err := (DecisionConfig{}).Validate(); err != nil {
+		t.Fatalf("zero-value config rejected: %v", err)
+	}
+	valid := []DecisionConfig{
+		{MinConfidence: 0, SwitchMargin: 0},
+		{MinConfidence: 1, SwitchMargin: 1},
+		{MinConfidence: 0.3, SwitchMargin: 0.15},
+		{MinConfidence: math.SmallestNonzeroFloat64, SwitchMargin: 1},
+	}
+	for i, cfg := range valid {
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("valid[%d] rejected: %v", i, err)
+		}
+	}
+	invalid := []struct {
+		name   string
+		mutate func(*DecisionConfig)
+	}{
+		{"MinConfidence NaN", func(c *DecisionConfig) { c.MinConfidence = math.NaN() }},
+		{"MinConfidence +Inf", func(c *DecisionConfig) { c.MinConfidence = math.Inf(1) }},
+		{"MinConfidence -Inf", func(c *DecisionConfig) { c.MinConfidence = math.Inf(-1) }},
+		{"MinConfidence >1", func(c *DecisionConfig) { c.MinConfidence = 1.01 }},
+		{"MinConfidence <0", func(c *DecisionConfig) { c.MinConfidence = -0.01 }},
+		{"SwitchMargin NaN", func(c *DecisionConfig) { c.SwitchMargin = math.NaN() }},
+		{"SwitchMargin +Inf", func(c *DecisionConfig) { c.SwitchMargin = math.Inf(1) }},
+		{"SwitchMargin -Inf", func(c *DecisionConfig) { c.SwitchMargin = math.Inf(-1) }},
+		{"SwitchMargin >1", func(c *DecisionConfig) { c.SwitchMargin = 2 }},
+		{"SwitchMargin <0", func(c *DecisionConfig) { c.SwitchMargin = -0.5 }},
+	}
+	for _, tc := range invalid {
+		cfg := DefaultDecisionConfig()
+		tc.mutate(&cfg)
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("%s accepted", tc.name)
+		}
+	}
+}
+
+func TestNewDecisionEngineCheckedRejectsNonFiniteThresholds(t *testing.T) {
+	mutators := []func(*DecisionConfig){
+		func(c *DecisionConfig) { c.MinConfidence = math.NaN() },
+		func(c *DecisionConfig) { c.MinConfidence = math.Inf(1) },
+		func(c *DecisionConfig) { c.MinConfidence = math.Inf(-1) },
+		func(c *DecisionConfig) { c.SwitchMargin = math.NaN() },
+		func(c *DecisionConfig) { c.SwitchMargin = math.Inf(1) },
+		func(c *DecisionConfig) { c.SwitchMargin = math.Inf(-1) },
+		func(c *DecisionConfig) { c.MinConfidence = math.NaN(); c.SwitchMargin = math.NaN() },
+	}
+	now := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	for i, mutate := range mutators {
+		cfg := DefaultDecisionConfig()
+		cfg.Now = func() time.Time { return now }
+		mutate(&cfg)
+		eng, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
+		if err == nil || eng != nil {
+			t.Fatalf("case %d: checked constructor must return (nil, error), got (%v, %v)", i, eng, err)
+		}
+		if !strings.Contains(err.Error(), "invalid decision configuration") {
+			t.Fatalf("case %d: error = %v", i, err)
+		}
+		// Legacy constructor keeps its signature and defers the same error to
+		// Decide without touching runtime state.
+		legacy := NewDecisionEngine(NewPolicyRegistry(), cfg)
+		if legacy == nil {
+			t.Fatalf("case %d: legacy constructor returned nil", i)
+		}
+		a := NewPathCandidate(testPath(t, "cfg.example", ""))
+		addMetric(&a, MetricRTTp50, 10, now)
+		addMetric(&a, MetricLossRate, 0.01, now)
+		if _, err := legacy.Decide("t", domain.WorkloadOnlineGame, 1, []PathCandidate{a}); err == nil {
+			t.Fatalf("case %d: legacy Decide must report initialization error", i)
+		}
+		if len(legacy.paths) != 0 || len(legacy.targets) != 0 {
+			t.Fatalf("case %d: Decide mutated runtime state despite initErr", i)
+		}
+	}
+}
+
+// TestNaNMinConfidenceCannotBypassGate is the red-green proof for the
+// MinConfidence=NaN bypass: with the old unchecked path a confidence-0.1
+// candidate reached the eligible set (Decide selected it as healthy), because
+// `confidence < NaN` is always false. With validation the engine refuses to
+// decide at all.
+func TestNaNMinConfidenceCannotBypassGate(t *testing.T) {
+	now := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	low := NewPathCandidate(testPath(t, "lowconf.example", ""))
+	prov := domain.Provenance{PathID: low.Path.ID, Source: domain.SourceActiveProbe, Observer: "local", Scope: domain.ScopePathEndToEnd}
+	o := domain.NewMeasuredObservation(MetricRTTp50, 20, "ms", now, prov)
+	o.Confidence = 0.1 // below the 0.3 default gate
+	low.AddObservation(o)
+	addMetric(&low, MetricLossRate, 0.001, now)
+	addMetric(&low, MetricRTTp95, 25, now)
+	addMetric(&low, MetricJitter, 1, now)
+
+	// Baseline (finite gate): the candidate goes to Exploration, never Selected
+	// as a verified path.
+	gate := engineWithNow(now, nil)
+	rec, err := gate.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{low})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Selected != nil && !rec.Provisional {
+		t.Fatalf("finite gate must not select a low-confidence candidate as verified: %+v", rec)
+	}
+
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return now }
+	cfg.MinConfidence = math.NaN()
+	if _, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg); err == nil {
+		t.Fatal("NaN MinConfidence accepted")
+	}
+	legacy := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	if _, err := legacy.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{low}); err == nil {
+		t.Fatal("NaN MinConfidence gate must not be usable")
+	}
+}
+
+// TestNaNMarginCannotBypassSwitchGate proves the SwitchMargin=NaN bypass:
+// `gain < NaN` is always false, so the old code fell through to dwell/cooldown/
+// confirmation and could switch on a candidate that does not beat the margin.
+// The validated engine refuses to decide.
+func TestNaNMarginCannotBypassSwitchGate(t *testing.T) {
+	base := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return base }
+	cfg.SwitchMargin = math.NaN()
+	cfg.MinDwell = 0
+	cfg.Cooldown = 0
+	cfg.Confirmations = 1
+	eng, err := NewDecisionEngineChecked(NewPolicyRegistry(), cfg)
+	if err == nil || eng != nil {
+		t.Fatalf("NaN SwitchMargin must fail construction: eng=%v err=%v", eng, err)
+	}
+	legacy := NewDecisionEngine(NewPolicyRegistry(), cfg)
+	a := NewPathCandidate(testPath(t, "m-a.example", ""))
+	b := NewPathCandidate(testPath(t, "m-b.example", ""))
+	addMetric(&a, MetricRTTp50, 100, base)
+	addMetric(&a, MetricLossRate, 0.001, base)
+	addMetric(&a, MetricRTTp95, 110, base)
+	addMetric(&a, MetricJitter, 2, base)
+	addMetric(&b, MetricRTTp50, 150, base)
+	addMetric(&b, MetricLossRate, 0.001, base)
+	addMetric(&b, MetricRTTp95, 160, base)
+	addMetric(&b, MetricJitter, 2, base)
+	if _, err := legacy.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{a, b}); err == nil {
+		t.Fatal("NaN SwitchMargin must be reported by Decide")
+	}
+	// Finite contrast: with the default 0.15 margin the 50%-better candidate
+	// behaves through the normal gate chain (existing tests cover switching);
+	// here we only assert the engine still decides normally.
+	finite := engineWithNow(base, func(c *DecisionConfig) { c.MinDwell = 0 })
+	if _, err := finite.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{a, b}); err != nil {
+		t.Fatalf("finite margin engine must decide: %v", err)
+	}
+}
+
+// TestPolicyFallbackToInvalidConfigRejected covers the policy/global fallback:
+// a policy MinConfidence of 0 falls back to cfg.MinConfidence, and that
+// fallback target must itself be valid (enforced at construction).
+func TestPolicyFallbackToInvalidConfigRejected(t *testing.T) {
+	now := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	policy := WorkloadPolicy{
+		ID: "fallback", Workload: "fallback_workload", TopN: 3,
+		MaxAge: time.Minute, MinConfidence: 0, DecisionTTL: 30 * time.Second,
+		RankKeys: []RankKey{{Metric: MetricRTTp50, Direction: LowerIsBetter, Aggregation: AggP50}},
+	}
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return now }
+	cfg.MinConfidence = math.Inf(1) // would become the effective gate via fallback
+	if _, err := NewDecisionEngineChecked(numericRegistry(t, policy), cfg); err == nil {
+		t.Fatal("fallback target must be validated at construction")
+	}
+	// Finite fallback works: policy 0 -> cfg 0.3 applied normally.
+	cfg2 := DefaultDecisionConfig()
+	cfg2.Now = func() time.Time { return now }
+	eng, err := NewDecisionEngineChecked(numericRegistry(t, policy), cfg2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := NewPathCandidate(testPath(t, "fb.example", ""))
+	prov := domain.Provenance{PathID: c.Path.ID, Source: domain.SourceActiveProbe, Observer: "local", Scope: domain.ScopePathEndToEnd}
+	o := domain.NewMeasuredObservation(MetricRTTp50, 20, "ms", now, prov)
+	o.Confidence = 0.1
+	c.AddObservation(o)
+	rec, err := eng.Decide("t", "fallback_workload", 1, []PathCandidate{c})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Selected != nil && !rec.Provisional {
+		t.Fatalf("fallback gate 0.3 must route confidence 0.1 away from verified selection: %+v", rec)
+	}
+	if len(rec.Exploration) == 0 {
+		t.Fatalf("low-confidence candidate must go to exploration with fallback gate: %+v", rec)
+	}
+}
+
+// TestFiniteConfigBehaviorUnchanged guards the [0,1] contract against changing
+// existing supported finite behavior: margin 0 and gate 0 still work exactly as
+// before (switch on any gain, no confidence gate).
+func TestFiniteConfigBehaviorUnchanged(t *testing.T) {
+	base := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
+	now := base
+	eng := engineWithNow(base, func(c *DecisionConfig) {
+		c.MinConfidence = 0
+		c.SwitchMargin = 0
+		c.MinDwell = 0
+		c.Cooldown = 0
+		c.Confirmations = 1
+	})
+	eng.cfg.Now = func() time.Time { return now }
+	a := NewPathCandidate(testPath(t, "fin-a.example", ""))
+	b := NewPathCandidate(testPath(t, "fin-b.example", ""))
+	addMetric(&a, MetricRTTp50, 100, now)
+	addMetric(&a, MetricLossRate, 0.001, now)
+	addMetric(&a, MetricRTTp95, 110, now)
+	addMetric(&a, MetricJitter, 2, now)
+	addMetric(&b, MetricRTTp50, 99.9, now) // marginally better than a
+	addMetric(&b, MetricLossRate, 0.001, now)
+	addMetric(&b, MetricRTTp95, 110, now)
+	addMetric(&b, MetricJitter, 2, now)
+	rec, err := eng.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{b, a})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Selected == nil || rec.Selected.Path.ID != b.Path.ID {
+		t.Fatalf("margin 0 must accept the better candidate immediately: %+v", rec)
+	}
+}

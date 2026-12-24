@@ -33,5 +33,16 @@ Example:
 }
 ```
 
+## Decision threshold validation
+
+`decision.min_confidence` and `decision.switch_margin` must be finite and
+within [0,1]. The same contract is re-checked at the selection engine boundary
+(`selection.DecisionConfig.Validate`, enforced by
+`selection.NewDecisionEngineChecked` and by `Decide` on engines built with the
+legacy `NewDecisionEngine`), so non-finite thresholds cannot bypass the
+confidence gate or the switch-margin gate even if they arrive through a
+different config path. Zero remains valid for both fields (no gate / any gain
+passes).
+
 Allowing loopback/private addresses should be limited to controlled local demos. Production
 measurements should keep the default deny policy for non-public targets.

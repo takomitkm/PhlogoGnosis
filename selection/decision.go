@@ -162,6 +162,24 @@ func DefaultDecisionConfig() DecisionConfig {
 	}
 }
 
+// Validate checks the numeric decision thresholds. Both fields are fractions
+// with the same range contract every other config surface in this repository
+// already documents (config.DecisionConfig.Validate, the mihomo/xray adapter
+// configs, WorkloadPolicy.Validate for the policy-level fallback source):
+// finite and within [0,1]. Zero is valid and keeps its existing meaning (no
+// confidence gate / any positive gain passes the margin check). Negative or
+// above-one finite values were never a supported configuration and now fail
+// closed instead of silently distorting the comparisons.
+func (c DecisionConfig) Validate() error {
+	if !isFiniteMetric(c.MinConfidence) || c.MinConfidence < 0 || c.MinConfidence > 1 {
+		return fmt.Errorf("selection: decision config: min confidence %v must be finite and within [0,1]", c.MinConfidence)
+	}
+	if !isFiniteMetric(c.SwitchMargin) || c.SwitchMargin < 0 || c.SwitchMargin > 1 {
+		return fmt.Errorf("selection: decision config: switch margin %v must be finite and within [0,1]", c.SwitchMargin)
+	}
+	return nil
+}
+
 type pathRuntime struct {
 	failures      int
 	successes     int
@@ -191,18 +209,20 @@ type DecisionEngine struct {
 }
 
 // NewDecisionEngine preserves the original public constructor signature for
-// source compatibility. Invalid Pareto configuration is retained as an
-// initialization error reported by Decide: it is never silently treated as a
-// disabled Pareto layer. New code should prefer NewDecisionEngineChecked,
-// which returns the error immediately after construction.
+// source compatibility. Invalid configuration (DecisionConfig thresholds or
+// the Pareto layer) is retained as an initialization error reported by Decide:
+// an invalid enabled Pareto layer is never silently treated as disabled, and
+// non-finite or out-of-range MinConfidence/SwitchMargin never reach the
+// comparisons. New code should prefer NewDecisionEngineChecked, which returns
+// the error immediately after construction.
 func NewDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) *DecisionEngine {
 	eng, _ := newDecisionEngine(policies, cfg)
 	return eng
 }
 
-// NewDecisionEngineChecked creates an engine and reports an invalid Pareto
-// configuration directly. Both constructors share identical initialization
-// logic and error semantics.
+// NewDecisionEngineChecked creates an engine and reports an invalid
+// configuration (DecisionConfig thresholds or Pareto layer) directly. Both
+// constructors share identical initialization logic and error semantics.
 func NewDecisionEngineChecked(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionEngine, error) {
 	eng, err := newDecisionEngine(policies, cfg)
 	if err != nil {
@@ -229,6 +249,10 @@ func newDecisionEngine(policies *PolicyRegistry, cfg DecisionConfig) (*DecisionE
 	}
 	if cfg.TopN < 1 {
 		cfg.TopN = 1
+	}
+	if err := cfg.Validate(); err != nil {
+		initErr := fmt.Errorf("selection: invalid decision configuration: %w", err)
+		return &DecisionEngine{policies: policies, cfg: cfg, initErr: initErr, paths: map[domain.PathID]*pathRuntime{}, targets: map[string]*targetRuntime{}}, initErr
 	}
 	pareto, err := preparePareto(cfg.Pareto)
 	if err != nil {
