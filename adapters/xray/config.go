@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"os"
 	"time"
@@ -91,7 +92,12 @@ func (c Config) Validate() error {
 	if c.MaxAgeSeconds < 1 || c.DecisionTTLSeconds < 1 {
 		return errors.New("max_age_seconds and decision_ttl_seconds must be >= 1")
 	}
-	if c.SwitchMargin < 0 || c.SwitchMargin > 1 {
+	// NaN defeats the `<0 || >1` range check (every comparison with NaN is
+	// false), so reject it explicitly. ±Inf are already excluded by the range
+	// test. Config.Validate is public and a directly constructed Config can
+	// carry NaN, so the guard must live here too (matching config.Config and
+	// selection.DecisionConfig), not only in the downstream engine.
+	if math.IsNaN(c.SwitchMargin) || c.SwitchMargin < 0 || c.SwitchMargin > 1 {
 		return errors.New("switch_margin must be within [0,1]")
 	}
 	if c.Workload == "game_udp" && c.UDPTarget == "" {
