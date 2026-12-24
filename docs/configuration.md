@@ -36,7 +36,11 @@ Example:
 ## Decision threshold validation
 
 `decision.min_confidence` and `decision.switch_margin` must be finite and
-within [0,1]. The same contract is re-checked at the selection engine boundary
+within [0,1]; `Config.Validate()` rejects NaN explicitly (a bare `<0 || >1`
+range test would let NaN through because every comparison against NaN is
+false) and rejects ±Inf via the range test, so a directly constructed
+`Config` — not only a JSON-decoded one — is validated completely. The same
+contract is re-checked at the selection engine boundary
 (`selection.DecisionConfig.Validate`, enforced by
 `selection.NewDecisionEngineChecked` and by `Decide` on engines built with the
 legacy `NewDecisionEngine`), so non-finite thresholds cannot bypass the

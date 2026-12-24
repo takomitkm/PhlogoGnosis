@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"time"
 
@@ -200,10 +201,14 @@ func (c Config) Validate() error {
 	if c.Budget.DayBytes < 0 || c.Budget.PerPathBytes < 0 || c.Budget.WindowHours < 0 {
 		return errors.New("config: budget values must be non-negative")
 	}
-	if c.Decision.MinConfidence < 0 || c.Decision.MinConfidence > 1 {
+	// NaN bypasses plain `< 0 || > 1` range checks (both comparisons are false
+	// for NaN), so it must be rejected explicitly. ±Inf are already excluded by
+	// the range test. A directly constructed Config (not only JSON-loaded ones)
+	// reaches this validator, so the check has to be total.
+	if math.IsNaN(c.Decision.MinConfidence) || c.Decision.MinConfidence < 0 || c.Decision.MinConfidence > 1 {
 		return errors.New("config: decision.min_confidence must be within [0,1]")
 	}
-	if c.Decision.SwitchMargin < 0 || c.Decision.SwitchMargin > 1 {
+	if math.IsNaN(c.Decision.SwitchMargin) || c.Decision.SwitchMargin < 0 || c.Decision.SwitchMargin > 1 {
 		return errors.New("config: decision.switch_margin must be within [0,1]")
 	}
 	if c.Decision.Confirmations < 1 || c.Decision.FailureThreshold < 1 || c.Decision.RecoveryThreshold < 1 {

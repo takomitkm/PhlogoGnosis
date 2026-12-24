@@ -155,9 +155,12 @@ Round 3 封堵了测量值侧的 NaN/±Inf，但 `DecisionConfig.MinConfidence` 
 - 策略级回退（`policy.MinConfidence==0 → cfg.MinConfidence`）无需改动：构造期
   校验保证回退目标自身有效；policy 级值由 `WorkloadPolicy.Validate`（round 3）
   在 `Register` 时兜住。
-- 端到端：`config.Config` 文件层对 `[0,1]` 的既有检查使用 `<0 || >1` 写法，
-  对 NaN 恒 false（放行）；但 JSON 值最终进入 selection 构造时被上述校验拦截，
-  整条路径 fail closed。本轮未扩大修改 `config.Validate` 的范围（见 §8 剩余风险）。
+- 端到端：`config.Config.Validate()` 对 `[0,1]` 的既有检查使用 `<0 || >1` 写法，
+  在 round 4 时对 NaN 恒 false（放行），仅靠 selection 构造层兜底。**round 5 已
+  在 config 层补 `math.IsNaN` 守卫**（±Inf 本就被 `<0||>1` 排除），现在 config 边界
+  与 selection 边界都对该两字段 fail closed——直接构造的 `config.Config`（非仅
+  JSON 解码）也能被完整校验。`Config.Validate()` 内做 `<0||>1` 范围检查的 float
+  字段仅此两个（其余为 int/int64，不可能为 NaN），无其他遗漏。
 
 测试（`selection/numeric_safety_test.go`，round 4）：
 `TestDecisionConfigValidate`（12 项非法 + 4 项合法边界）、
@@ -424,6 +427,6 @@ go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 - `Observation.Validate()`（domain 合同）仍不拒绝 NaN/Inf——按任务要求未修改；selection 在聚合边界过滤（round 3）。非有限值不再进入可用的 RankValue/排序/约束/confidence/gain/weights/health；若未来要在 domain 层全局拒绝，需要单独设计并影响全部测量/适配器入口。
 - `compareRank` 微基准因每 key 增加两次有限值位测试而变慢（单次比较约 6.6→10.8 ns；64 项排序 +9.9%，完整 Decide 有限数据 +2.8% 不显著）；如需进一步压缩可预计算 usability 位图，但当前绝对成本很小、保持实现简单。
 - 4096 大 n 的 Original 单样本受 `benchtime` 限制（b.N=1，3 轮）；量级可靠、末位有波动，已标注。
-- `config.Config.Validate`（文件层）对 `min_confidence`/`switch_margin` 使用 `<0 || >1`，NaN 会漏过该层（仍会在 selection 构造层被拒）；若要文件层也 fail fast，需要同一轮改动 config 与两个 adapter config 的同形校验，本轮按任务边界未扩。
+- （round 5 已闭合）`config.Config.Validate` 曾对 `min_confidence`/`switch_margin` 只用 `<0 || >1`，NaN 漏过该层（当时仍由 selection 构造层兜底）；现 config 层已加 `math.IsNaN` 守卫，两层均 fail closed。mihomo/xray 各自 `Config.Validate` 对 `switch_margin` 仍是 `<0 || >1`（NaN 漏过本层），但这些 adapter 的 decision 值最终进入 `selection.DecisionConfig.Validate`（round 4 已含 `isFiniteMetric`）被拒——端到端 fail closed；仅"在 adapter 层就地拒绝 NaN"这一步未单独扩（其值不会以无效状态进入决策）。
 - 2D 熵自适应算法未实现（需要实际测量 Range-Partition Entropy 才有依据）；2D 原型保留在 `pareto_candidates_test.go`。
 - `docs/compliance/`（旧 untracked 审计证据）按指示未纳入 PR。

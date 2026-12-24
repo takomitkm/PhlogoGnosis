@@ -33,9 +33,12 @@ keeps its existing meaning: no confidence gate / any positive gain passes).
 `Decide` call returns it before touching any runtime state, so a NaN
 `MinConfidence` can never bypass the confidence gate (`confidence < NaN` is
 always false) and a NaN `SwitchMargin` can never bypass the switch-margin gate
-(`gain < NaN` is always false). The `config.Config` file layer validates the
-same ranges; even a config source that skips that check is rejected again when
-it reaches the selection engine.
+(`gain < NaN` is always false). The `config.Config.Validate()` file/config
+layer rejects the same non-finite thresholds too (`math.IsNaN` guard added
+alongside its `<0 || >1` range check, since ±Inf were already excluded there),
+so both the config boundary and the selection engine boundary are fail-closed
+for NaN/±Inf `MinConfidence`/`SwitchMargin`; an out-of-range or non-finite
+value is rejected at whichever layer is reached first.
 
 
 Selection treats NaN and ±Inf as unusable measurement values: only fresh
