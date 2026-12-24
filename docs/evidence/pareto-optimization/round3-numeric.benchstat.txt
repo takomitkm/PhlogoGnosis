@@ -1,0 +1,142 @@
+goos: linux
+goarch: amd64
+pkg: github.com/takomitkm/PhlogoGnosis/selection
+cpu: AMD Ryzen 7 8845HS w/ Radeon 780M Graphics
+                                         │ /home/takomi/r3_base2.txt │       /home/takomi/r3_new3.txt        │
+                                         │          sec/op           │    sec/op      vs base                │
+AggregateMetric/finite-16                               271.1n ± ∞ ¹    263.1n ± ∞ ¹         ~ (p=0.214 n=5)
+AggregateMetric/nonfinite1-16                           271.6n ± ∞ ¹    263.7n ± ∞ ¹         ~ (p=0.333 n=5)
+AggregateMetric/nonfinite10-16                          276.9n ± ∞ ¹    259.6n ± ∞ ¹    -6.25% (p=0.032 n=5)
+AggregateMetric/nonfinite50-16                          274.7n ± ∞ ¹    253.9n ± ∞ ¹    -7.57% (p=0.016 n=5)
+AggregateMetric/allinvalid-16                           282.7n ± ∞ ¹    240.8n ± ∞ ¹   -14.82% (p=0.008 n=5)
+AggregateMetricLatest/finite-16                         400.6n ± ∞ ¹    256.4n ± ∞ ¹   -36.00% (p=0.008 n=5)
+AggregateMetricLatest/nonfinite1-16                     399.9n ± ∞ ¹    261.3n ± ∞ ¹   -34.66% (p=0.008 n=5)
+AggregateMetricLatest/nonfinite10-16                    416.4n ± ∞ ¹    254.8n ± ∞ ¹   -38.81% (p=0.008 n=5)
+AggregateMetricLatest/nonfinite50-16                    401.4n ± ∞ ¹    250.6n ± ∞ ¹   -37.57% (p=0.008 n=5)
+AggregateMetricLatest/allinvalid-16                     407.0n ± ∞ ¹    242.0n ± ∞ ¹   -40.54% (p=0.008 n=5)
+MetricConfidence/finite-16                              168.9n ± ∞ ¹    169.6n ± ∞ ¹         ~ (p=0.310 n=5)
+MetricConfidence/nonfinite1-16                          167.5n ± ∞ ¹    169.4n ± ∞ ¹         ~ (p=0.095 n=5)
+MetricConfidence/nonfinite10-16                         171.0n ± ∞ ¹    172.6n ± ∞ ¹         ~ (p=0.841 n=5)
+MetricConfidence/nonfinite50-16                         167.2n ± ∞ ¹    168.6n ± ∞ ¹         ~ (p=0.841 n=5)
+MetricConfidence/allinvalid-16                          165.4n ± ∞ ¹    170.2n ± ∞ ¹         ~ (p=0.310 n=5)
+CompareRank/finite-16                                   26.86µ ± ∞ ¹    44.03µ ± ∞ ¹   +63.92% (p=0.008 n=5)
+CompareRank/nonfinite1-16                               26.50µ ± ∞ ¹    45.34µ ± ∞ ¹   +71.13% (p=0.008 n=5)
+CompareRank/nonfinite10-16                              26.91µ ± ∞ ¹    43.86µ ± ∞ ¹   +62.98% (p=0.008 n=5)
+CompareRank/nonfinite50-16                              27.02µ ± ∞ ¹    50.05µ ± ∞ ¹   +85.19% (p=0.008 n=5)
+CompareRank/allinvalid-16                               30.62µ ± ∞ ¹   104.87µ ± ∞ ¹  +242.52% (p=0.008 n=5)
+SortEvaluated/finite-16                                 26.58µ ± ∞ ¹    29.22µ ± ∞ ¹    +9.92% (p=0.008 n=5)
+SortEvaluated/nonfinite1-16                             28.37µ ± ∞ ¹    31.22µ ± ∞ ¹   +10.05% (p=0.008 n=5)
+SortEvaluated/nonfinite10-16                            26.86µ ± ∞ ¹    30.95µ ± ∞ ¹   +15.23% (p=0.008 n=5)
+SortEvaluated/nonfinite50-16                            17.39µ ± ∞ ¹    31.67µ ± ∞ ¹   +82.12% (p=0.008 n=5)
+SortEvaluated/allinvalid-16                             11.99µ ± ∞ ¹    36.01µ ± ∞ ¹  +200.39% (p=0.008 n=5)
+AssignWeights/finite-16                                 2.416µ ± ∞ ¹    2.400µ ± ∞ ¹         ~ (p=0.310 n=5)
+AssignWeights/nonfinite1-16                             2.448µ ± ∞ ¹    2.431µ ± ∞ ¹         ~ (p=1.000 n=5)
+AssignWeights/nonfinite10-16                            2.373µ ± ∞ ¹    2.403µ ± ∞ ¹         ~ (p=0.841 n=5)
+AssignWeights/nonfinite50-16                            2.393µ ± ∞ ¹    2.385µ ± ∞ ¹         ~ (p=1.000 n=5)
+AssignWeights/allinvalid-16                             2.461µ ± ∞ ¹    2.414µ ± ∞ ¹         ~ (p=0.151 n=5)
+RelativeGainLexicographic/finite-16                     47.14n ± ∞ ¹    48.52n ± ∞ ¹    +2.93% (p=0.016 n=5)
+RelativeGainLexicographic/nonfinite1-16                 47.29n ± ∞ ¹    51.29n ± ∞ ¹    +8.46% (p=0.008 n=5)
+RelativeGainLexicographic/nonfinite10-16                47.38n ± ∞ ¹    49.83n ± ∞ ¹         ~ (p=0.548 n=5)
+RelativeGainLexicographic/nonfinite50-16                47.65n ± ∞ ¹   106.10n ± ∞ ¹  +122.67% (p=0.008 n=5)
+RelativeGainLexicographic/allinvalid-16                 47.30n ± ∞ ¹   102.10n ± ∞ ¹  +115.86% (p=0.008 n=5)
+DecisionEngineNonFinite/finite-16                       317.2µ ± ∞ ¹    326.2µ ± ∞ ¹         ~ (p=0.095 n=5)
+DecisionEngineNonFinite/nonfinite1-16                   312.8µ ± ∞ ¹    325.3µ ± ∞ ¹         ~ (p=0.690 n=5)
+DecisionEngineNonFinite/nonfinite10-16                  311.2µ ± ∞ ¹    317.3µ ± ∞ ¹         ~ (p=0.421 n=5)
+DecisionEngineNonFinite/nonfinite50-16                  294.3µ ± ∞ ¹    327.9µ ± ∞ ¹   +11.44% (p=0.008 n=5)
+DecisionEngineNonFinite/allinvalid-16                   293.7µ ± ∞ ¹    276.0µ ± ∞ ¹         ~ (p=0.222 n=5)
+geomean                                                 2.102µ          2.358µ         +12.14%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                         │ /home/takomi/r3_base2.txt │        /home/takomi/r3_new3.txt        │
+                                         │           B/op            │     B/op       vs base                 │
+AggregateMetric/finite-16                                64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite1-16                            64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite10-16                           64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite50-16                           64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/allinvalid-16                            64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/finite-16                          64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite1-16                      64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite10-16                     64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite50-16                     64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/allinvalid-16                      64.00 ± ∞ ¹     64.00 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/finite-16                               0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite1-16                           0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite10-16                          0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite50-16                          0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/allinvalid-16                           0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/finite-16                                    0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite1-16                                0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite10-16                               0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite50-16                               0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/allinvalid-16                                0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/finite-16                                27.10Ki ± ∞ ¹   27.13Ki ± ∞ ¹   +0.12% (p=0.008 n=5)
+SortEvaluated/nonfinite1-16                            27.10Ki ± ∞ ¹   27.13Ki ± ∞ ¹   +0.12% (p=0.008 n=5)
+SortEvaluated/nonfinite10-16                           27.10Ki ± ∞ ¹   27.13Ki ± ∞ ¹   +0.12% (p=0.008 n=5)
+SortEvaluated/nonfinite50-16                           27.10Ki ± ∞ ¹   27.13Ki ± ∞ ¹   +0.12% (p=0.008 n=5)
+SortEvaluated/allinvalid-16                            27.10Ki ± ∞ ¹   27.13Ki ± ∞ ¹   +0.12% (p=0.008 n=5)
+AssignWeights/finite-16                                6.750Ki ± ∞ ¹   6.750Ki ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite1-16                            6.750Ki ± ∞ ¹   6.750Ki ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite10-16                           6.750Ki ± ∞ ¹   6.750Ki ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite50-16                           6.750Ki ± ∞ ¹   6.750Ki ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/allinvalid-16                            6.750Ki ± ∞ ¹   6.750Ki ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/finite-16                      0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite1-16                  0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite10-16                 0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite50-16                 0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/allinvalid-16                  0.000 ± ∞ ¹     0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+DecisionEngineNonFinite/finite-16                      213.3Ki ± ∞ ¹   215.6Ki ± ∞ ¹   +1.08% (p=0.008 n=5)
+DecisionEngineNonFinite/nonfinite1-16                  213.3Ki ± ∞ ¹   216.0Ki ± ∞ ¹   +1.27% (p=0.008 n=5)
+DecisionEngineNonFinite/nonfinite10-16                 213.3Ki ± ∞ ¹   220.9Ki ± ∞ ¹   +3.55% (p=0.008 n=5)
+DecisionEngineNonFinite/nonfinite50-16                 213.3Ki ± ∞ ¹   234.4Ki ± ∞ ¹   +9.91% (p=0.008 n=5)
+DecisionEngineNonFinite/allinvalid-16                  213.3Ki ± ∞ ¹   185.8Ki ± ∞ ¹  -12.90% (p=0.008 n=5)
+geomean                                                            ³                   +0.05%               ³
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+³ summaries must be >0 to compute geomean
+
+                                         │ /home/takomi/r3_base2.txt │       /home/takomi/r3_new3.txt        │
+                                         │         allocs/op         │  allocs/op    vs base                 │
+AggregateMetric/finite-16                                1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite1-16                            1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite10-16                           1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/nonfinite50-16                           1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetric/allinvalid-16                            1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/finite-16                          1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite1-16                      1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite10-16                     1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/nonfinite50-16                     1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AggregateMetricLatest/allinvalid-16                      1.000 ± ∞ ¹    1.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/finite-16                               0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite1-16                           0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite10-16                          0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/nonfinite50-16                          0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+MetricConfidence/allinvalid-16                           0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/finite-16                                    0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite1-16                                0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite10-16                               0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/nonfinite50-16                               0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+CompareRank/allinvalid-16                                0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/finite-16                                  4.000 ± ∞ ¹    4.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/nonfinite1-16                              4.000 ± ∞ ¹    4.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/nonfinite10-16                             4.000 ± ∞ ¹    4.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/nonfinite50-16                             4.000 ± ∞ ¹    4.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+SortEvaluated/allinvalid-16                              4.000 ± ∞ ¹    4.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/finite-16                                  2.000 ± ∞ ¹    2.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite1-16                              2.000 ± ∞ ¹    2.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite10-16                             2.000 ± ∞ ¹    2.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/nonfinite50-16                             2.000 ± ∞ ¹    2.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+AssignWeights/allinvalid-16                              2.000 ± ∞ ¹    2.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/finite-16                      0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite1-16                  0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite10-16                 0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/nonfinite50-16                 0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+RelativeGainLexicographic/allinvalid-16                  0.000 ± ∞ ¹    0.000 ± ∞ ¹        ~ (p=1.000 n=5) ²
+DecisionEngineNonFinite/finite-16                       1.226k ± ∞ ¹   1.225k ± ∞ ¹        ~ (p=1.000 n=5)
+DecisionEngineNonFinite/nonfinite1-16                   1.226k ± ∞ ¹   1.232k ± ∞ ¹   +0.49% (p=0.008 n=5)
+DecisionEngineNonFinite/nonfinite10-16                  1.226k ± ∞ ¹   1.268k ± ∞ ¹   +3.43% (p=0.008 n=5)
+DecisionEngineNonFinite/nonfinite50-16                  1.226k ± ∞ ¹   1.362k ± ∞ ¹  +11.09% (p=0.008 n=5)
+DecisionEngineNonFinite/allinvalid-16                   1.226k ± ∞ ¹   1.412k ± ∞ ¹  +15.17% (p=0.008 n=5)
+geomean                                                            ³                  +0.71%               ³
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+³ summaries must be >0 to compute geomean

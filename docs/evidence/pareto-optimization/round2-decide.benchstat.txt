@@ -1,0 +1,181 @@
+                                                           │ /home/takomi/r2_decide_base.txt │   /home/takomi/r2_decide_opt.txt    │
+                                                           │             sec/op              │    sec/op     vs base               │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                 94.97µ ± ∞ ¹   73.42µ ± ∞ ¹  -22.69% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                        89.82µ ± ∞ ¹   75.98µ ± ∞ ¹  -15.41% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                            106.44µ ± ∞ ¹   73.73µ ± ∞ ¹  -30.73% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                 653.8µ ± ∞ ¹   295.7µ ± ∞ ¹  -54.77% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                        570.6µ ± ∞ ¹   317.2µ ± ∞ ¹  -44.41% (p=0.008 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                             831.9µ ± ∞ ¹   291.8µ ± ∞ ¹  -64.93% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                6.779m ± ∞ ¹   1.193m ± ∞ ¹  -82.41% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                       5.660m ± ∞ ¹   1.428m ± ∞ ¹  -74.78% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                            9.783m ± ∞ ¹   1.152m ± ∞ ¹  -88.22% (p=0.008 n=5)
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                             105.015m ± ∞ ¹   5.187m ± ∞ ¹  -95.06% (p=0.008 n=5)
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                     84.329m ± ∞ ¹   7.563m ± ∞ ¹  -91.03% (p=0.008 n=5)
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                         159.648m ± ∞ ¹   4.948m ± ∞ ¹  -96.90% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                6.185m ± ∞ ¹   1.225m ± ∞ ¹  -80.19% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                3.717m ± ∞ ¹   1.265m ± ∞ ¹  -65.97% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                       5.573m ± ∞ ¹   1.254m ± ∞ ¹  -77.49% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                       7.373m ± ∞ ¹   2.102m ± ∞ ¹  -71.48% (p=0.008 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                      8.268m ± ∞ ¹   3.091m ± ∞ ¹  -62.61% (p=0.008 n=5)
+geomean                                                                         3.415m         842.4µ        -75.33%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                           │ /home/takomi/r2_decide_base.txt │    /home/takomi/r2_decide_opt.txt    │
+                                                           │          dominates/op           │ dominates/op  vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                 4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                        4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                             4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                       65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                            65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                               1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                      1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                           1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                       65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                       65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                      65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                         24.24k         24.24k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                           │ /home/takomi/r2_decide_base.txt │    /home/takomi/r2_decide_opt.txt    │
+                                                           │            excluded             │   excluded    vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  10.00 ± ∞ ¹    10.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         0.000 ± ∞ ¹    0.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              14.00 ± ∞ ¹    14.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                  47.00 ± ∞ ¹    47.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                         4.000 ± ∞ ¹    4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                              62.00 ± ∞ ¹    62.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                 229.0 ± ∞ ¹    229.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                        45.00 ± ∞ ¹    45.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                             252.0 ± ∞ ¹    252.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                                931.0 ± ∞ ¹    931.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                       416.0 ± ∞ ¹    416.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                           1.015k ± ∞ ¹   1.015k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                 173.0 ± ∞ ¹    173.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                 118.0 ± ∞ ¹    118.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                        141.0 ± ∞ ¹    141.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                        4.000 ± ∞ ¹    4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                       0.000 ± ∞ ¹    0.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                                    ³                 +0.00%               ³
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+³ summaries must be >0 to compute geomean
+
+                                                           │ /home/takomi/r2_decide_base.txt │   /home/takomi/r2_decide_opt.txt    │
+                                                           │           front-size            │ front-size   vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                  17.00 ± ∞ ¹   17.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                         60.00 ± ∞ ¹   60.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                              2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                 27.00 ± ∞ ¹   27.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                        211.0 ± ∞ ¹   211.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                             4.000 ± ∞ ¹   4.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                                93.00 ± ∞ ¹   93.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                       608.0 ± ∞ ¹   608.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                            9.000 ± ∞ ¹   9.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                 91.00 ± ∞ ¹   91.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                 208.0 ± ∞ ¹   208.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                        115.0 ± ∞ ¹   115.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                        252.0 ± ∞ ¹   252.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                       256.0 ± ∞ ¹   256.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                          37.74         37.74        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                           │ /home/takomi/r2_decide_base.txt │    /home/takomi/r2_decide_opt.txt     │
+                                                           │          metric-cmp/op          │ metric-cmp/op  vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  478.0 ± ∞ ¹     478.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         361.0 ± ∞ ¹     361.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              589.0 ± ∞ ¹     589.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                 7.549k ± ∞ ¹    7.549k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                        6.082k ± ∞ ¹    6.082k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                             9.948k ± ∞ ¹    9.948k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                122.5k ± ∞ ¹    122.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                       98.42k ± ∞ ¹    98.42k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                            160.9k ± ∞ ¹    160.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                               1.954M ± ∞ ¹    1.954M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                      1.579M ± ∞ ¹    1.579M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                           2.583M ± ∞ ¹    2.583M ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                114.9k ± ∞ ¹    114.9k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                88.06k ± ∞ ¹    88.06k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                       97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                       98.52k ± ∞ ¹    98.52k ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                      98.46k ± ∞ ¹    98.46k ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                         43.41k          43.41k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                           │ /home/takomi/r2_decide_base.txt │   /home/takomi/r2_decide_opt.txt    │
+                                                           │             ranked              │   ranked     vs base                │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                  3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                         3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                              2.000 ± ∞ ¹   2.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss000_lower_biz-16                                 3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                        3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                             3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                                3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                       3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                            3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                 3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                 3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                        3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                        3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                       3.000 ± ∞ ¹   3.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                          2.860         2.860        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                           │ /home/takomi/r2_decide_base.txt │    /home/takomi/r2_decide_opt.txt    │
+                                                           │              B/op               │     B/op       vs base               │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                61.41Ki ± ∞ ¹   58.74Ki ± ∞ ¹   -4.35% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                       54.61Ki ± ∞ ¹   55.11Ki ± ∞ ¹   +0.92% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                            73.87Ki ± ∞ ¹   59.11Ki ± ∞ ¹  -19.99% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                274.3Ki ± ∞ ¹   231.7Ki ± ∞ ¹  -15.54% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                       215.3Ki ± ∞ ¹   217.1Ki ± ∞ ¹   +0.85% (p=0.008 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                            522.6Ki ± ∞ ¹   234.3Ki ± ∞ ¹  -55.16% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                              1637.2Ki ± ∞ ¹   934.7Ki ± ∞ ¹  -42.91% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                      875.2Ki ± ∞ ¹   879.9Ki ± ∞ ¹   +0.54% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                          5705.2Ki ± ∞ ¹   938.0Ki ± ∞ ¹  -83.56% (p=0.008 n=5)
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                             13.830Mi ± ∞ ¹   4.080Mi ± ∞ ¹  -70.50% (p=0.008 n=5)
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                     4.005Mi ± ∞ ¹   3.939Mi ± ∞ ¹   -1.66% (p=0.008 n=5)
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                         78.304Mi ± ∞ ¹   4.089Mi ± ∞ ¹  -94.78% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                              1323.6Ki ± ∞ ¹   924.8Ki ± ∞ ¹  -30.13% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                               920.9Ki ± ∞ ¹   867.4Ki ± ∞ ¹   -5.81% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                      919.4Ki ± ∞ ¹   897.9Ki ± ∞ ¹   -2.34% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                      1.215Mi ± ∞ ¹   1.230Mi ± ∞ ¹   +1.29% (p=0.008 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                     1.956Mi ± ∞ ¹   1.987Mi ± ∞ ¹   +1.60% (p=0.008 n=5)
+geomean                                                                        987.8Ki         610.4Ki        -38.21%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                           │ /home/takomi/r2_decide_base.txt │   /home/takomi/r2_decide_opt.txt    │
+                                                           │            allocs/op            │  allocs/op    vs base               │
+DecidePareto/n16_m4_random_miss000_lower_biz-16                                  374.0 ± ∞ ¹    335.0 ± ∞ ¹  -10.43% (p=0.008 n=5)
+DecidePareto/n16_m4_anti-correlated_miss000_lower_biz-16                         303.0 ± ∞ ¹    306.0 ± ∞ ¹   +0.99% (p=0.008 n=5)
+DecidePareto/n16_m4_correlated_miss000_lower_biz-16                              496.0 ± ∞ ¹    343.0 ± ∞ ¹  -30.85% (p=0.008 n=5)
+DecidePareto/n64_m4_random_miss000_lower_biz-16                                 1.715k ± ∞ ¹   1.280k ± ∞ ¹  -25.36% (p=0.008 n=5)
+DecidePareto/n64_m4_anti-correlated_miss000_lower_biz-16                        1.188k ± ∞ ¹   1.190k ± ∞ ¹   +0.17% (p=0.008 n=5)
+DecidePareto/n64_m4_correlated_miss000_lower_biz-16                             3.533k ± ∞ ¹   1.310k ± ∞ ¹  -62.92% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss000_lower_biz-16                               10.723k ± ∞ ¹   5.106k ± ∞ ¹  -52.38% (p=0.008 n=5)
+DecidePareto/n256_m4_anti-correlated_miss000_lower_biz-16                       4.813k ± ∞ ¹   4.735k ± ∞ ¹   -1.62% (p=0.008 n=5)
+DecidePareto/n256_m4_correlated_miss000_lower_biz-16                           37.816k ± ∞ ¹   5.152k ± ∞ ¹  -86.38% (p=0.008 n=5)
+DecidePareto/n1024_m4_random_miss000_lower_biz-16                               90.63k ± ∞ ¹   20.34k ± ∞ ¹  -77.55% (p=0.008 n=5)
+DecidePareto/n1024_m4_anti-correlated_miss000_lower_biz-16                      20.77k ± ∞ ¹   19.31k ± ∞ ¹   -7.02% (p=0.008 n=5)
+DecidePareto/n1024_m4_correlated_miss000_lower_biz-16                          527.26k ± ∞ ¹   20.51k ± ∞ ¹  -96.11% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss005_lower_biz-16                                8.301k ± ∞ ¹   4.984k ± ∞ ¹  -39.96% (p=0.008 n=5)
+DecidePareto/n256_m4_random_miss025_lower_biz-16                                5.309k ± ∞ ¹   4.772k ± ∞ ¹  -10.11% (p=0.008 n=5)
+DecidePareto/n256_m2_anti-correlated_miss000_lower_biz-16                       5.094k ± ∞ ¹   4.673k ± ∞ ¹   -8.26% (p=0.008 n=5)
+DecidePareto/n256_m8_anti-correlated_miss000_lower_biz-16                       6.697k ± ∞ ¹   6.698k ± ∞ ¹   +0.01% (p=0.048 n=5)
+DecidePareto/n256_m16_anti-correlated_miss000_lower_biz-16                      9.239k ± ∞ ¹   9.244k ± ∞ ¹   +0.05% (p=0.008 n=5)
+geomean                                                                         5.846k         3.243k        -44.53%
+¹ need >= 6 samples for confidence interval at level 0.95

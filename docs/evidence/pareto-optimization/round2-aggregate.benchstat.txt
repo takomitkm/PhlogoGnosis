@@ -1,0 +1,104 @@
+                                                                 │ /home/takomi/r2_agg_base.txt │     /home/takomi/r2_agg_opt.txt     │
+                                                                 │            sec/op            │    sec/op     vs base               │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                     76.77µ ± ∞ ¹   26.83µ ± ∞ ¹  -65.05% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                     90.63µ ± ∞ ¹   29.72µ ± ∞ ¹  -67.20% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                    103.26µ ± ∞ ¹   43.53µ ± ∞ ¹  -57.84% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                     753.2µ ± ∞ ¹   102.8µ ± ∞ ¹  -86.36% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                     566.4µ ± ∞ ¹   128.3µ ± ∞ ¹  -77.34% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                     640.5µ ± ∞ ¹   210.0µ ± ∞ ¹  -67.21% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                   6696.4µ ± ∞ ¹   480.6µ ± ∞ ¹  -92.82% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                   6272.4µ ± ∞ ¹   512.6µ ± ∞ ¹  -91.83% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   7371.2µ ± ∞ ¹   975.2µ ± ∞ ¹  -86.77% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                 110.361m ± ∞ ¹   1.989m ± ∞ ¹  -98.20% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                  92.843m ± ∞ ¹   2.359m ± ∞ ¹  -97.46% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                 136.858m ± ∞ ¹   5.686m ± ∞ ¹  -95.85% (p=0.008 n=5)
+geomean                                                                            2.576m         303.7µ        -88.21%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                                 │ /home/takomi/r2_agg_base.txt │     /home/takomi/r2_agg_opt.txt      │
+                                                                 │         dominates/op         │ dominates/op  vs base                │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                      240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                      240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                      240.0 ± ∞ ¹    240.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                     4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                     4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                     4.032k ± ∞ ¹   4.032k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                    65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                    65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                    65.28k ± ∞ ¹   65.28k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                   1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                   1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                   1.048M ± ∞ ¹   1.048M ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                            16.04k         16.04k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                 │ /home/takomi/r2_agg_base.txt │     /home/takomi/r2_agg_opt.txt     │
+                                                                 │          front-size          │ front-size   vs base                │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                      1.000 ± ∞ ¹   1.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                      6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                      16.00 ± ∞ ¹   16.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                      6.000 ± ∞ ¹   6.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                      17.00 ± ∞ ¹   17.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                      55.00 ± ∞ ¹   55.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                     5.000 ± ∞ ¹   5.000 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                     27.00 ± ∞ ¹   27.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                     192.0 ± ∞ ¹   192.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                    10.00 ± ∞ ¹   10.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                    93.00 ± ∞ ¹   93.00 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                    556.0 ± ∞ ¹   556.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                             20.97         20.97        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                 │ /home/takomi/r2_agg_base.txt │      /home/takomi/r2_agg_opt.txt      │
+                                                                 │        metric-cmp/op         │ metric-cmp/op  vs base                │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                      360.0 ± ∞ ¹     360.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                      478.0 ± ∞ ¹     478.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                      471.0 ± ∞ ¹     471.0 ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                     6.048k ± ∞ ¹    6.048k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                     7.549k ± ∞ ¹    7.549k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                     8.360k ± ∞ ¹    8.360k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                    97.92k ± ∞ ¹    97.92k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                    122.5k ± ∞ ¹    122.5k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                    129.6k ± ∞ ¹    129.6k ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                   1.571M ± ∞ ¹    1.571M ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                   1.954M ± ∞ ¹    1.954M ± ∞ ¹       ~ (p=1.000 n=5) ²
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                   2.092M ± ∞ ¹    2.092M ± ∞ ¹       ~ (p=1.000 n=5) ²
+geomean                                                                            28.67k          28.67k        +0.00%
+¹ need >= 6 samples for confidence interval at level 0.95
+² all samples are equal
+
+                                                                 │ /home/takomi/r2_agg_base.txt │     /home/takomi/r2_agg_opt.txt      │
+                                                                 │             B/op             │     B/op       vs base               │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                    47.14Ki ± ∞ ¹   37.61Ki ± ∞ ¹  -20.22% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                    40.58Ki ± ∞ ¹   37.91Ki ± ∞ ¹   -6.58% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                    51.39Ki ± ∞ ¹   52.39Ki ± ∞ ¹   +1.94% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                    282.4Ki ± ∞ ¹   146.6Ki ± ∞ ¹  -48.08% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                    189.5Ki ± ∞ ¹   147.0Ki ± ∞ ¹  -22.44% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                    203.2Ki ± ∞ ¹   206.3Ki ± ∞ ¹   +1.53% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                  2939.7Ki ± ∞ ¹   577.9Ki ± ∞ ¹  -80.34% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                  1283.1Ki ± ∞ ¹   581.5Ki ± ∞ ¹  -54.68% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                   820.3Ki ± ∞ ¹   817.5Ki ± ∞ ¹   -0.34% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                 42.176Mi ± ∞ ¹   2.245Mi ± ∞ ¹  -94.68% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                 12.008Mi ± ∞ ¹   2.260Mi ± ∞ ¹  -81.18% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                  3.728Mi ± ∞ ¹   3.241Mi ± ∞ ¹  -13.04% (p=0.008 n=5)
+geomean                                                                           659.0Ki         329.0Ki        -50.07%
+¹ need >= 6 samples for confidence interval at level 0.95
+
+                                                                 │ /home/takomi/r2_agg_base.txt │     /home/takomi/r2_agg_opt.txt     │
+                                                                 │          allocs/op           │  allocs/op    vs base               │
+AggregatePlusParetoPlusSort/n16_m2_random_miss000_lower_biz-16                      218.0 ± ∞ ¹    111.0 ± ∞ ¹  -49.08% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m4_random_miss000_lower_biz-16                      158.0 ± ∞ ¹    119.0 ± ∞ ¹  -24.68% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n16_m8_random_miss000_lower_biz-16                      155.0 ± ∞ ¹    158.0 ± ∞ ¹   +1.94% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m2_random_miss000_lower_biz-16                     1545.0 ± ∞ ¹    395.0 ± ∞ ¹  -74.43% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m4_random_miss000_lower_biz-16                      872.0 ± ∞ ¹    437.0 ± ∞ ¹  -49.89% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n64_m8_random_miss000_lower_biz-16                      627.0 ± ∞ ¹    615.0 ± ∞ ¹   -1.91% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m2_random_miss000_lower_biz-16                   18.488k ± ∞ ¹   1.551k ± ∞ ¹  -91.61% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m4_random_miss000_lower_biz-16                    7.378k ± ∞ ¹   1.763k ± ∞ ¹  -76.10% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n256_m8_random_miss000_lower_biz-16                    2.696k ± ∞ ¹   2.455k ± ∞ ¹   -8.94% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m2_random_miss000_lower_biz-16                 279.652k ± ∞ ¹   6.151k ± ∞ ¹  -97.80% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m4_random_miss000_lower_biz-16                  77.290k ± ∞ ¹   7.009k ± ∞ ¹  -90.93% (p=0.008 n=5)
+AggregatePlusParetoPlusSort/n1024_m8_random_miss000_lower_biz-16                   15.14k ± ∞ ¹   10.18k ± ∞ ¹  -32.79% (p=0.008 n=5)
+geomean                                                                            3.005k          965.1        -67.89%
+¹ need >= 6 samples for confidence interval at level 0.95

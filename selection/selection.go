@@ -49,9 +49,10 @@ type Decision struct {
 
 // Selector holds per-target hysteresis state. Safe for concurrent use.
 type Selector struct {
-	mu     sync.Mutex
-	policy Policy
-	states map[string]*state
+	mu      sync.Mutex
+	policy  Policy
+	initErr error
+	states  map[string]*state
 }
 
 type state struct {
@@ -61,17 +62,62 @@ type state struct {
 	pendingWins int
 }
 
-// NewSelector creates a Selector.
+// Validate checks the legacy selector policy's numeric thresholds. MinScore and
+// SwitchMargin are compared directly against scoring.MultiScore values, which
+// clamp01 normalizes into [0,1]; SwitchMargin here is an absolute score
+// difference (best must beat current by at least this), NOT the relative gain
+// used by DecisionConfig.SwitchMargin, so no fixed [0,1] range is imposed on it.
+// A NaN threshold silently defeats the comparison: `best < current + NaN` is
+// always false so a NaN SwitchMargin disables the switch-margin gate, and
+// `score < NaN` is always false so a NaN MinScore disables the eligibility
+// floor; ±Inf admit or drop every candidate. All non-finite values are rejected;
+// finite behavior is unchanged.
+func (p Policy) Validate() error {
+	if !isFiniteMetric(p.MinScore) {
+		return fmt.Errorf("selection: selector policy: min score %v must be finite", p.MinScore)
+	}
+	if !isFiniteMetric(p.SwitchMargin) {
+		return fmt.Errorf("selection: selector policy: switch margin %v must be finite", p.SwitchMargin)
+	}
+	return nil
+}
+
+// NewSelector creates a Selector. It preserves the original single-return
+// signature for source compatibility. An invalid policy is retained as an
+// initialization error reported by Decide (never silently ignored). New code
+// should prefer NewSelectorChecked, which returns the error immediately.
 func NewSelector(policy Policy) *Selector {
+	s, _ := newSelector(policy)
+	return s
+}
+
+// NewSelectorChecked creates a Selector and reports an invalid policy directly.
+// Both constructors share identical initialization and error semantics.
+func NewSelectorChecked(policy Policy) (*Selector, error) {
+	s, err := newSelector(policy)
+	if err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+func newSelector(policy Policy) (*Selector, error) {
+	var initErr error
+	if err := policy.Validate(); err != nil {
+		initErr = fmt.Errorf("selection: invalid selector policy: %w", err)
+	}
 	if policy.Confirmations < 1 {
 		policy.Confirmations = 1
 	}
-	return &Selector{policy: policy, states: map[string]*state{}}
+	return &Selector{policy: policy, initErr: initErr, states: map[string]*state{}}, initErr
 }
 
 // Decide chooses a node for a target. It never modifies the engine; applying the
 // decision is a separate validated step.
 func (s *Selector) Decide(targetID string, candidates []Candidate, generation uint64, now time.Time) (Decision, error) {
+	if s.initErr != nil {
+		return Decision{}, s.initErr
+	}
 	if targetID == "" {
 		return Decision{}, errors.New("selection: target id is required")
 	}

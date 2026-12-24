@@ -12,7 +12,7 @@ This document describes only the code retained in the reconstructed repository.
 | `measurement/netmacro`, `pmtu`, `quicprobe`, `scriptmacro` | Concrete measurement macros |
 | `scheduler` | Work budgets, retries, cancellation, periodic/adaptive probing |
 | `scoring` | Multi-metric scoring and summary helpers; no long-term EWMA implementation |
-| `selection` | Hard filters, workload ranking, hysteresis, confirmations, cooldown, decision validation |
+| `selection` | Hard filters, workload ranking, hysteresis, confirmations, cooldown, decision validation; optional Pareto pre-filter (disabled by default) |
 | `security` | Probe-target validation and policy checks |
 | `storage` | Local JSON persistence for run records, paths, recommendations, feedback |
 | `config` | Configuration types and defaults |
@@ -34,6 +34,42 @@ Core packages do not import adapter packages. Adapters translate host-specific o
    and emits an explainable ranked recommendation with reasons and weights.
 5. `storage` optionally persists runs, paths, recommendations, and feedback locally.
 6. The host validates and applies the decision through `engine.OptimizationSink`.
+
+## Pareto pre-filter boundary
+
+`selection.DecisionConfig.Pareto` is optional and disabled by default. When
+enabled, `paretoFilter` runs after hard constraints/confidence and before the
+lexicographic sort of eligible candidates. It aggregates Pareto-only metrics
+for dominance checks only (never confidence, constraints, ranking, or
+`MissingMetrics`), keeps candidates with any missing or non-finite (NaN, ±Inf)
+metric, and records one verified domination witness reason per excluded path
+(`ExcludedPath.Reasons` is a list of reasons, not a contract guaranteeing all
+dominators). `NewDecisionEngine` preserves the original signature and retains
+an invalid configuration (`DecisionConfig` thresholds or the Pareto layer)
+as an `initErr` reported by `Decide`; `NewDecisionEngineChecked` is the
+recommended entry point for new code and returns the error immediately. Both
+constructors share initialization logic and snapshot the configuration. The
+legacy node-era `Selector` follows the same pattern with `Policy.Validate` /
+`NewSelectorChecked` / `initErr`; its `MinScore` and `SwitchMargin` are
+absolute score differences (required finite, deliberately not bounded to
+[0,1] like the DecisionEngine relative-gain margin). See `docs/pareto-optimization-report.md`.
+
+### Finite-value boundary
+
+The selection pipeline consumes measurements through a single finite-value
+rule (`isFiniteMetric`: not NaN, not ±Inf). `aggregateMetric` only aggregates
+fresh finite samples (including `AggLatest`, which takes the newest fresh
+finite sample); a metric with no usable finite sample stays `Present=false`.
+Hard constraints (`present`/`min`/`max`) fail closed on missing or non-finite
+values (`missing metric <name>` vs `invalid non-finite metric: <name>`),
+`compareRank` treats non-finite values as unusable (sorted after usable values,
+strict weak ordering), `metricConfidence` only counts finite values with finite
+confidence, `relativeGainLexicographic` skips keys unless both sides are
+usable, `assignWeights` ignores non-finite weights and emits finite
+non-negative weights summing to 1, and `outcome` only counts fresh finite
+values (or explicit `MetricFailed` states) as runtime-health evidence. The
+domain `Observation.Validate()` contract is unchanged; filtering happens when
+selection consumes observations. Pareto filtering uses the same predicate.
 
 ## Security boundary
 

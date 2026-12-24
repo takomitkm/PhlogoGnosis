@@ -96,7 +96,11 @@ func New(cfg Config) (*Agent, error) {
 			return nil, err
 		}
 	}
-	a := &Agent{cfg: cfg, decisions: selection.NewDecisionEngine(selection.NewPolicyRegistry(), decisionCfg), workload: workload, store: store, target: target}
+	decisions, err := selection.NewDecisionEngineChecked(selection.NewPolicyRegistry(), decisionCfg)
+	if err != nil {
+		return nil, err
+	}
+	a := &Agent{cfg: cfg, decisions: decisions, workload: workload, store: store, target: target}
 	a.status = Status{Version: "1", Balancer: cfg.Balancer, Manage: cfg.Manage}
 	return a, nil
 }
