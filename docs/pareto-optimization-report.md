@@ -1,4 +1,4 @@
-# Pareto 前置筛选：算法审计、研究与性能评估报告（2026-12-23 首轮/二轮修订，2026-12-24 三、四轮）
+# Pareto 前置筛选：算法审计、研究与性能评估报告（2026-12-23 首二轮，2026-12-24 三至七轮）
 
 > 依据：用户《PhlogoGnosis Pareto Filter 算法审计、研究、优化与完整性能评估》任务书（2026-12-23）
 > 与第二轮代码审查意见（修订 commit 见 PR #9）。
@@ -427,6 +427,22 @@ go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 - `Observation.Validate()`（domain 合同）仍不拒绝 NaN/Inf——按任务要求未修改；selection 在聚合边界过滤（round 3）。非有限值不再进入可用的 RankValue/排序/约束/confidence/gain/weights/health；若未来要在 domain 层全局拒绝，需要单独设计并影响全部测量/适配器入口。
 - `compareRank` 微基准因每 key 增加两次有限值位测试而变慢（单次比较约 6.6→10.8 ns；64 项排序 +9.9%，完整 Decide 有限数据 +2.8% 不显著）；如需进一步压缩可预计算 usability 位图，但当前绝对成本很小、保持实现简单。
 - 4096 大 n 的 Original 单样本受 `benchtime` 限制（b.N=1，3 轮）；量级可靠、末位有波动，已标注。
-- （round 5+6 已闭合）决策阈值的 `<0 || >1` NaN 漏洞在四个公开配置入口全部补齐 `math.IsNaN` 守卫：`selection.DecisionConfig.Validate`（round 4，含 `MinConfidence`/`SwitchMargin`）、`config.Config.Validate`（round 5）、`adapters/mihomo.Config.Validate` 与 `adapters/xray.Config.Validate`（round 6，仅 `SwitchMargin`——两个 adapter 都无 `MinConfidence` 字段）。±Inf 始终由各处的 `<0 || >1` 范围检查排除。`WorkloadPolicy.Validate`（round 3）覆盖策略级 `MinConfidence`。审计确认全仓再无其他公开配置入口直接校验这两个字段（legacy `selection.Selector.Policy.SwitchMargin` 没有 `Config.Validate` 入口，不构成同类漏洞）。至此 config 边界与 selection 边界对所有 `MinConfidence`/`SwitchMargin` 路径均各自就地 fail-closed，不再仅依赖下游兜底。
+- （round 7 已闭合）决策阈值配置入口的完整审计与闭合。此前几轮补了相对收益阈值（DecisionEngine 家族）的 NaN 守卫，但**遗漏了两处**：(a) 旧版 `selection.Selector` 的绝对分数差阈值 `Policy.MinScore`/`Policy.SwitchMargin`——`best < current + NaN` 恒 false，NaN margin 会绕过切换幅度门槛，`score < NaN` 恒 false 会绕过 `MinScore` 准入地板，而 `NewSelector(policy)` 对公开构造的非法 Policy 毫无校验；(b) 遗留 `config.SelectionConfig` 的 `MinScore`/`SwitchMargin` 完全未校验。round 7 补：`selection.Policy.Validate()`（仅拒绝非有限，**不强加 [0,1]**——它比较的是 `scoring.MultiScore` 绝对分数，语义不同于相对收益）、`NewSelectorChecked` + `Selector.initErr`（旧 `NewSelector` 单返回值签名保留，非法 Policy 由 `Decide` 报错前不触碰 states）、`Config.Validate` 增补 `selection.min_score`/`selection.switch_margin` 有限值校验。
+
+  **阈值语义严格区分**（防误判）：`selection.DecisionConfig.SwitchMargin` / `config.DecisionConfig.SwitchMargin` / 两 adapter `Config.SwitchMargin` = **相对收益**门槛，合同 [0,1]；`selection.Policy.SwitchMargin` / `config.SelectionConfig.SwitchMargin` = 旧 Selector 的**绝对分数差**门槛（`Score.Value` 经 `clamp01` ∈ [0,1]，但 margin 本身是绝对单位、可 >1 或为负，只要求有限），二者不可混用同一 `[0,1]` 范围。
+
+  **全仓 SwitchMargin/MinConfidence 公开入口审计表**（round 7 定稿）：
+
+  | 类型 / 文件 | 字段 | 公开入口 | 独立校验 | NaN 处理 | ±Inf 处理 | 运行路径 |
+  |---|---|---|---|---|---|---|
+  | `selection.DecisionConfig` | MinConfidence, SwitchMargin | 是 | `Validate`（R4）+ Checked/initErr | 拒绝 | 拒绝（[0,1]） | DecisionEngine 活跃 |
+  | `config.DecisionConfig` | MinConfidence, SwitchMargin | 是 | `Config.Validate`（R5） | 拒绝 | 拒绝（[0,1]） | JSON→DecisionEngine |
+  | `config.SelectionConfig` | MinScore, SwitchMargin | 是（字段） | `Config.Validate`（R7 补） | 拒绝 | 拒绝 | **遗留**：全仓无读取路径（仅 Confirmations 被 Validate 自检），示例 config 用 `decision.switch_margin`；不删字段保兼容 |
+  | `adapters/mihomo.Config` | SwitchMargin | 是 | `Config.Validate`（R6） | 拒绝 | 拒绝（[0,1]） | 相对收益；喂入 DecisionConfig |
+  | `adapters/xray.Config` | SwitchMargin | 是 | `Config.Validate`（R6） | 拒绝 | 拒绝（[0,1]） | 相对收益；喂入 DecisionConfig |
+  | `selection.WorkloadPolicy` | MinConfidence | 是 | `Validate`（R3） | 拒绝 | 拒绝（[0,1]） | Register 时校验 |
+  | `selection.Policy`（legacy Selector） | MinScore, SwitchMargin | 是 | `Validate`（R7 补）+ Checked/initErr | 拒绝 | 拒绝 | 绝对分数差；NewSelector 调用方现为测试 |
+
+  审计方法：全仓 grep `SwitchMargin`/`MinConfidence` 的声明/赋值/比较/校验点，逐一核对 `Config.Validate` 之外的构造与消费入口（不以"下游兜底"充作上游公开 API 已完成校验）。结论：六个公开入口的相对/绝对阈值现各自就地 fail-closed；`config.SelectionConfig` 确认为遗留未接线字段，按任务要求不删除、仅记录状态并补校验防御。
 - 2D 熵自适应算法未实现（需要实际测量 Range-Partition Entropy 才有依据）；2D 原型保留在 `pareto_candidates_test.go`。
 - `docs/compliance/`（旧 untracked 审计证据）按指示未纳入 PR。

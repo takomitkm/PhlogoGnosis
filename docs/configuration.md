@@ -35,25 +35,42 @@ Example:
 
 ## Decision threshold validation
 
-`decision.min_confidence` and `decision.switch_margin` must be finite and
-within [0,1]. Every public config entry that validates a decision threshold
-rejects NaN explicitly (a bare `<0 || >1` range test would let NaN through
-because every comparison against NaN is false) and rejects ±Inf via the range
-test, so a directly constructed config — not only a JSON-decoded one — is
-validated completely:
+Two different threshold families exist and must not be conflated:
 
-- `config.Config.Validate` — `MinConfidence`, `SwitchMargin`
-- `adapters/mihomo.Config.Validate` — `SwitchMargin`
-- `adapters/xray.Config.Validate` — `SwitchMargin`
-- `selection.DecisionConfig.Validate` — `MinConfidence`, `SwitchMargin` (also
-  enforced by `selection.NewDecisionEngineChecked`, and by `Decide` on engines
-  built with the legacy `NewDecisionEngine`)
-- `selection.WorkloadPolicy.Validate` — policy-level `MinConfidence`
+- **Relative gain (DecisionEngine)** — `decision.min_confidence` and
+  `decision.switch_margin` are fractions and must be finite and within [0,1]
+  (`switch_margin` = relative improvement required to switch). Zero stays valid
+  (no gate / any positive gain passes).
+- **Absolute score difference (legacy node-era Selector)** — the
+  `selection.*` block maps to `selection.Policy`, whose `min_score` /
+  `switch_margin` are compared directly against `scoring.MultiScore` values
+  (which `clamp01` normalizes into [0,1]), but `switch_margin` there is an
+  *absolute* score gap (`best < current + margin`), NOT a relative gain. No
+  fixed [0,1] range is imposed on it; only non-finite values are rejected,
+  because a NaN would defeat every comparison (`x < y + NaN` and `x < NaN` are
+  always false).
 
-Zero remains valid for both fields (no gate / any gain passes), and finite
-in-range behavior is unchanged. Each layer fails closed on its own; a
-non-finite threshold is rejected at whichever boundary is reached first rather
-than only by the downstream selection engine.
+Every public entry that validates these thresholds rejects NaN explicitly (a
+bare `<0 || >1` or `< current + margin` test lets NaN through because every
+comparison against NaN is false) and rejects ±Inf, so a directly constructed
+config/policy — not only a JSON-decoded one — is validated completely:
+
+- `config.Config.Validate` — `decision.min_confidence`, `decision.switch_margin`
+  ([0,1]); `selection.min_score`, `selection.switch_margin` (finite only; legacy
+  block, not currently wired to a live decision path)
+- `adapters/mihomo.Config.Validate` — `switch_margin` (relative, [0,1])
+- `adapters/xray.Config.Validate` — `switch_margin` (relative, [0,1])
+- `selection.DecisionConfig.Validate` — `MinConfidence`, `SwitchMargin` ([0,1])
+  (also enforced by `selection.NewDecisionEngineChecked`, and by `Decide` on
+  engines built with the legacy `NewDecisionEngine`)
+- `selection.WorkloadPolicy.Validate` — policy-level `MinConfidence` ([0,1])
+- `selection.Policy.Validate` — legacy node-era `MinScore`, `SwitchMargin`
+  (finite; absolute score-difference semantics, no [0,1] bound) (also enforced
+  by `selection.NewSelectorChecked`, and by `Decide` on selectors built with the
+  legacy `NewSelector`)
+
+Each layer fails closed on its own; a non-finite threshold is rejected at
+whichever boundary is reached first rather than only by a downstream consumer.
 
 Allowing loopback/private addresses should be limited to controlled local demos. Production
 measurements should keep the default deny policy for non-public targets.

@@ -172,3 +172,50 @@ func TestDecisionThresholdsRejectOutOfRangeFinite(t *testing.T) {
 		}
 	}
 }
+
+func TestLegacySelectionThresholdsRejectNonFinite(t *testing.T) {
+	// config.SelectionConfig is the legacy node-era block. Its float thresholds
+	// (MinScore, SwitchMargin) are an absolute score difference, not a [0,1]
+	// relative gain, so only non-finite values are rejected; arbitrary finite
+	// values keep their meaning. Tests construct Config directly and call
+	// Validate().
+	rejected := []struct {
+		name   string
+		mutate func(*Config)
+	}{
+		{"switch_margin NaN", func(c *Config) { c.Selection.SwitchMargin = math.NaN() }},
+		{"switch_margin +Inf", func(c *Config) { c.Selection.SwitchMargin = math.Inf(1) }},
+		{"switch_margin -Inf", func(c *Config) { c.Selection.SwitchMargin = math.Inf(-1) }},
+		{"min_score NaN", func(c *Config) { c.Selection.MinScore = math.NaN() }},
+		{"min_score +Inf", func(c *Config) { c.Selection.MinScore = math.Inf(1) }},
+		{"min_score -Inf", func(c *Config) { c.Selection.MinScore = math.Inf(-1) }},
+	}
+	for _, tc := range rejected {
+		cfg := Default()
+		tc.mutate(&cfg)
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("%s accepted", tc.name)
+		}
+	}
+	accepted := []struct {
+		name   string
+		mutate func(*Config)
+	}{
+		{"zero margin", func(c *Config) { c.Selection.SwitchMargin = 0 }},
+		{"default margin", func(c *Config) { c.Selection.SwitchMargin = 0.05 }},
+		{"large finite margin (absolute units)", func(c *Config) { c.Selection.SwitchMargin = 12.5 }},
+		{"negative finite margin", func(c *Config) { c.Selection.SwitchMargin = -1 }},
+		{"negative finite min score", func(c *Config) { c.Selection.MinScore = -0.5 }},
+	}
+	for _, tc := range accepted {
+		cfg := Default()
+		tc.mutate(&cfg)
+		if err := cfg.Validate(); err != nil {
+			t.Fatalf("%s rejected: %v", tc.name, err)
+		}
+	}
+	// Default() still validates with its legacy selection defaults.
+	if err := Default().Validate(); err != nil {
+		t.Fatalf("Default() must validate: %v", err)
+	}
+}

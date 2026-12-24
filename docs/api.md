@@ -11,7 +11,7 @@ Key entry points:
 | Engine contract | `engine.CatalogSource`, `engine.StreamDialer`, `engine.PacketDialer`, `engine.PathProbe`, `engine.OptimizationSink` |
 | Measurement | `measurement.NewRegistry`, `measurement.NewExecutor`, `measurement.Registry.RegisterMacro`, `measurement.Executor.Run` |
 | Scheduler | `scheduler.NewScheduler` and budget/cancellation controls |
-| Selection | `selection.NewSelector`, `selection.NewDecisionEngine` (compatibility constructor), `selection.NewDecisionEngineChecked` (returns error), `selection.NewPolicyRegistry`, `selection.DecisionEngine.Decide` |
+| Selection | `selection.NewSelector` (compatibility constructor), `selection.NewSelectorChecked` (returns error), `selection.NewDecisionEngine` (compatibility constructor), `selection.NewDecisionEngineChecked` (returns error), `selection.NewPolicyRegistry`, `selection.DecisionEngine.Decide` |
 | Security | `security.NewGuard`, `security.Policy` |
 | Storage | `storage.NewStore` |
 
@@ -39,6 +39,15 @@ alongside its `<0 || >1` range check, since ±Inf were already excluded there),
 so both the config boundary and the selection engine boundary are fail-closed
 for NaN/±Inf `MinConfidence`/`SwitchMargin`; an out-of-range or non-finite
 value is rejected at whichever layer is reached first.
+
+The legacy node-era `selection.Selector` follows the same pattern:
+`selection.Policy.Validate` (exported) requires `MinScore` and `SwitchMargin`
+to be finite — these are absolute score differences against `clamp01`-normalized
+multi-metric scores, deliberately NOT bounded to [0,1] like the DecisionEngine
+relative-gain margin. `selection.NewSelectorChecked(policy) (*Selector, error)`
+is the checked constructor; the legacy `selection.NewSelector(policy) *Selector`
+keeps its signature, stores the error as the selector initialization error and
+returns it from `Decide` before any per-target state is created.
 
 
 Selection treats NaN and ±Inf as unusable measurement values: only fresh

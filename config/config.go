@@ -198,6 +198,19 @@ func (c Config) Validate() error {
 	if c.Selection.Confirmations < 1 {
 		return errors.New("config: selection.confirmations must be >= 1")
 	}
+	// SelectionConfig is the legacy node-era Selector block. Its float fields
+	// feed the old absolute-score-difference thresholds (selection.Policy),
+	// which carry a different meaning from the relative Decision.SwitchMargin,
+	// so only finiteness is required here (no [0,1] bound). A NaN/±Inf value
+	// would silently defeat a `< current + margin` comparison, and Config.
+	// Validate is a public entry that must be total even though these fields
+	// are not currently read by a live wiring path.
+	if math.IsNaN(c.Selection.MinScore) || math.IsInf(c.Selection.MinScore, 0) {
+		return errors.New("config: selection.min_score must be finite")
+	}
+	if math.IsNaN(c.Selection.SwitchMargin) || math.IsInf(c.Selection.SwitchMargin, 0) {
+		return errors.New("config: selection.switch_margin must be finite")
+	}
 	if c.Budget.DayBytes < 0 || c.Budget.PerPathBytes < 0 || c.Budget.WindowHours < 0 {
 		return errors.New("config: budget values must be non-negative")
 	}
