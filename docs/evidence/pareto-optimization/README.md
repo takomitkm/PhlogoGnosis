@@ -83,7 +83,33 @@ and modified runs were executed back-to-back on the same machine.
 | `round3-numeric.benchstat.txt` | Round 3 numeric-safety guards: base `095eaa9` vs post-fix, all five distributions |
 | `round3-fair-decide.benchstat.txt` | Round 3 fair `DecidePareto` re-measurement after numeric guards |
 
-## Test / fuzz status (round 4, after DecisionConfig threshold validation)
+## Test / fuzz status (round 7 head `c249d1a`, 2026-12-24 — current)
+
+- `go test ./selection -count=1`: 61 `Test*` functions + 2 `Fuzz*` targets →
+  63 PASS / 0 FAIL. `go test ./config -count=1`: 9 Test / 0 FAIL.
+  `adapters/mihomo`: 6 / 0, `adapters/xray`: 4 / 0.
+- `go test ./...` (21 packages): all `ok`; `go test -race ./...`: exit 0;
+  `gofmt -l .`: empty; `go vet ./...`: PASS; `git diff --check`: clean.
+- Fuzz re-run (10s each): `FuzzParetoFilter` 421,261 execs PASS;
+  `FuzzDecideNonFinite` 394,194 execs PASS (all rounds stayed in the 376K–475K
+  band; counts are per-run machine-dependent and not compared as deltas).
+- CI: `Go verify` run `51512708624` on `c249d1a` — 5/5 success (attempt 2;
+  attempt 1 failed only in the unrelated `domain` `FuzzComputeIdentity` smoke
+  step with a Go-fuzz teardown deadline timeout, green on rerun with no code
+  change). Earlier heads: `51508770296` (4e2f469), `51506231639` (5e16bd0),
+  `51502311828` (d201993), `51301146992` (52cad5c), `51256832269` (095eaa9) —
+  all 5/5 success.
+- Rounds 4–7 added threshold-validation tests only (no new benchmark
+  claims); the numeric-safety and fair-benchmark artifacts below (rounds 2–3)
+  remain the measurement evidence. Round 3's `round3-numeric.benchstat.txt`
+  covers the pipeline guards; rounds 4–7 cost is confined to
+  constructor-time validation and the two extra `math.IsNaN` checks per
+  adapter/config `Validate()` call (not a hot path), so no re-benchmark was
+  required.
+
+## Historical per-round status
+
+### Test / fuzz status (round 4, after DecisionConfig threshold validation)
 
 - `go test ./selection -count=1`: 57 `Test*` functions (+2 `Fuzz*` seed runs),
   59 PASS / 0 FAIL.
@@ -103,7 +129,7 @@ and modified runs were executed back-to-back on the same machine.
   `TestPolicyFallbackToInvalidConfigRejected`,
   `TestFiniteConfigBehaviorUnchanged`.
 
-## Test / fuzz status (round 3, after numeric-safety changes)
+### Test / fuzz status (round 3, after numeric-safety changes)
 
 - `go test ./selection -count=1`: 51 `Test*` functions (+2 `Fuzz*` targets as
   seed runs), 53 PASS lines / 0 FAIL.

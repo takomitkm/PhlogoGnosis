@@ -37,6 +37,22 @@ whole decision pipeline: strict weak ordering of `compareRank`, finite-only
 aggregation/`AggLatest`, confidence, hard-constraint fail-closed behavior,
 relative-gain/hysteresis, weights, runtime health, an end-to-end `Decide`
 regression, a randomized property test and `FuzzDecideNonFinite`.
+Threshold-validation entry points added in review rounds 4–7 are covered by
+direct-construction tests at each public boundary (never only through a
+downstream constructor): `TestDecisionConfigValidate` +
+`TestNewDecisionEngineCheckedRejectsNonFiniteThresholds` +
+`TestNaNMinConfidenceCannotBypassGate` /
+`TestNaNMarginCannotBypassSwitchGate` (selection),
+`TestLegacySelectionThresholdsRejectNonFinite` and the `decision.*` NaN cases
+(config/config_test.go), and `TestSwitchMarginValidateDirect` in
+`adapters/mihomo/config_test.go` / `adapters/xray/config_test.go`. The legacy
+node-era selector gate is covered by `selection/selector_numeric_test.go`
+(`Policy.Validate` absolute score-difference semantics — finite only, no
+[0,1] bound — plus checked/legacy constructors, `initErr` with no state
+mutation, and a NaN-margin bypass control). Every guard has a red-green record
+(always-false predicate substitution that keeps compilation, asserting
+"NaN accepted" failures).
+
 `selection/numeric_bench_test.go` contains the numeric-safety benchmarks
 (`BenchmarkAggregateMetric`, `BenchmarkCompareRank`, `BenchmarkSortEvaluated`,
 `BenchmarkAssignWeights`, `BenchmarkRelativeGainLexicographic`,

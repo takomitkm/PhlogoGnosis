@@ -45,10 +45,14 @@ for dominance checks only (never confidence, constraints, ranking, or
 metric, and records one verified domination witness reason per excluded path
 (`ExcludedPath.Reasons` is a list of reasons, not a contract guaranteeing all
 dominators). `NewDecisionEngine` preserves the original signature and retains
-an invalid Pareto configuration as an `initErr` reported by `Decide`;
-`NewDecisionEngineChecked` is the recommended entry point for new code and
-returns the error immediately. Both constructors share initialization logic
-and snapshot the configuration. See `docs/pareto-optimization-report.md`.
+an invalid configuration (`DecisionConfig` thresholds or the Pareto layer)
+as an `initErr` reported by `Decide`; `NewDecisionEngineChecked` is the
+recommended entry point for new code and returns the error immediately. Both
+constructors share initialization logic and snapshot the configuration. The
+legacy node-era `Selector` follows the same pattern with `Policy.Validate` /
+`NewSelectorChecked` / `initErr`; its `MinScore` and `SwitchMargin` are
+absolute score differences (required finite, deliberately not bounded to
+[0,1] like the DecisionEngine relative-gain margin). See `docs/pareto-optimization-report.md`.
 
 ### Finite-value boundary
 

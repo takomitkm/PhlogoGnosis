@@ -160,7 +160,10 @@ Round 3 封堵了测量值侧的 NaN/±Inf，但 `DecisionConfig.MinConfidence` 
   在 config 层补 `math.IsNaN` 守卫**（±Inf 本就被 `<0||>1` 排除），现在 config 边界
   与 selection 边界都对该两字段 fail closed——直接构造的 `config.Config`（非仅
   JSON 解码）也能被完整校验。`Config.Validate()` 内做 `<0||>1` 范围检查的 float
-  字段仅此两个（其余为 int/int64，不可能为 NaN），无其他遗漏。
+  字段仅此两个（其余为 int/int64，不可能为 NaN）。**（本节为 round 4/5 时点
+  记录；当时"无其他遗漏"结论不完整——round 7 又发现并闭合了 legacy
+  `selection.Policy`（旧 Selector 绝对分数差 gate）与 `config.SelectionConfig`
+  两处同类漏洞，最终审计范围以 §8 的 round-7 定稿表为准。）**
 
 测试（`selection/numeric_safety_test.go`，round 4）：
 `TestDecisionConfigValidate`（12 项非法 + 4 项合法边界）、
@@ -368,9 +371,20 @@ NaN/±Inf）、`allinvalid`（全部非有限）。
 
 ## 6. 测试体系与验证结果
 
-- **round 4（DecisionConfig 阈值校验）**：见 §2.7；`selection` 包现为 57 个
-  Test + 2 个 Fuzz，59 PASS / 0 FAIL，两个 fuzz 目标 10s 各 475,476 / 376,525
-  execs PASS，`go test -race ./...` 与 benchmark smoke 通过。
+- **round 4–7（阈值配置入口逐层闭合）**：见 §2.7 与 §8 审计表。round 4 补
+  `DecisionConfig.Validate`；round 5 补 `config.Config.Validate` 对
+  `decision.*` 的 NaN 守卫；round 6 补 mihomo/xray adapter `Config.Validate`
+  对 `switch_margin` 的 NaN 守卫；round 7 补 legacy `selection.Policy`
+  （绝对分数差语义，仅拒非有限）+ `NewSelectorChecked`/`initErr` 与
+  `config.SelectionConfig` 有限校验，并完成六个公开数值入口的全仓审计表。
+- **当前状态（head `c249d1a`，2026-12-24 实测）**：`selection` 61 Test + 2 Fuzz
+  （63 PASS / 0 FAIL）；`config` 9 Test、`adapters/mihomo` 6 Test、
+  `adapters/xray` 4 Test，全部 0 FAIL；全仓 `go test ./...` 21 包 ok、
+  `go test -race ./...` exit 0、`gofmt -l .` 空、`go vet ./...` PASS。
+  Fuzz 重跑 10s：`FuzzParetoFilter` 421,261 execs PASS、`FuzzDecideNonFinite`
+  394,194 execs PASS（历轮计数 376K–475K 区间，均为同规模复测）。CI：每个
+  head 提交的 `Go verify` 逐提交全绿，最新 run `51512708624`（attempt 2，
+  attempt 1 为无关 `domain` 包 fuzz smoke 的 flaky 超时、重跑即绿）。
 - **单元/差分**：`selection` 包测试（round 2：非有限值 12 用例、Skyline 结构测试、构造器兼容性 2 组、配置 12 组、快照隔离、语义矩阵 20 用例、缺失 8 用例、1500 轮 property 差分、集成测试、bench harness sanity/fair-config 测试；round 3 新增 `numeric_safety_test.go`：compareRank 严格弱序全组合 + 随机多 key、排序稳定性/有限排序兼容、aggregateMetric 有限聚合/AggLatest/溢出/stale、metricConfidence、outcome、约束 fail-closed、策略阈值校验、relativeGain 10 情形、assignWeights、runtime health 恢复/失败计数、Decide 端到端、全无效→Exploration、400 轮 property、`FuzzDecideNonFinite`）。独立 oracle（`referenceDominates`/`referencePareto`）与生产实现不共享判定代码；有限值/缺失值同时与冻结历史 Oracle 差分（1338 用例候选套件），非有限值按新契约由独立 oracle 验证。
 - **Fuzz**：`FuzzParetoFilter -fuzztime=10s`（含 NaN/±Inf 注入）；`FuzzDecideNonFinite -fuzztime=10s`。
 - **race**：`go test -race ./...`。
@@ -390,7 +404,25 @@ NaN/±Inf）、`allinvalid`（全部非有限）。
 - `selection/pareto_bench_test.go`：`fairParetoSpecs`/`decideFairSpecs`/`aggregateFairSpecs` 同条件矩阵；`BenchmarkParetoOriginalFilter`/`BenchmarkParetoFilter`、`BenchmarkDecideParetoOriginal`/`BenchmarkDecidePareto`、`BenchmarkAggregatePlusParetoPlusSortOriginal`/`BenchmarkAggregatePlusParetoPlusSort` 成对；`BenchmarkParetoLargeOriginal`/`BenchmarkParetoLargeOptimized`；sanity 测试扩展（公平基线等价、Pareto-only 聚合、PathID 唯一、确定性）。
 - `selection/pareto_candidates_test.go`：新增 `paretoFilterSoA` 原型 + `BenchmarkParetoAoSvsSoA`；差分套件纳入 SoA。
 - **round 3 数值安全**：`selection/decision.go`：`aggregateMetricDetail`（仅 fresh 有限样本参与聚合，`AggLatest` 取最新有限样本，聚合溢出视为 invalid）、`metricConfidence` 有限过滤、`compareRank` 严格弱序（`isUsableRankValue`）、约束 fail-closed（`invalid non-finite metric: <name>` 与 missing 区分、`evaluated.invalidMetrics` 内部标记）、`relativeGainLexicographic` 返回 `(gain, comparable)` 且跳过不可用 key、`assignWeights` 仅用有限权重并保证输出有限非负、`outcome`/`latestUsableObservation` 仅认 fresh 有限观测或 `MetricFailed`、`MissingMetrics` 不把 invalid 当 missing；`selection/policy.go`：Min/Max 阈值拒绝非有限、NaN MinConfidence 拒绝；`selection/pareto.go`：`isFiniteMetric` 改为单次指数位测试（内联热路径）。新增 `selection/numeric_safety_test.go`、`selection/numeric_bench_test.go`。
-- 文档：`docs/architecture.md`（非有限值/构造器/witness 说明，含 Finite-value boundary）、`docs/api.md`（构造函数兼容 + witness 契约 + Numeric safety in selection）、`docs/testing.md`（新测试/基准命令）、`docs/pareto-optimization-report.md`（§2.6、§5.7、§9）、`docs/evidence/pareto-optimization/`（证据来源）。
+- **round 5（config 层）**：`config/config.go`：`Config.Validate` 对
+  `Decision.MinConfidence`/`Decision.SwitchMargin` 增加 `math.IsNaN` 前置守卫
+  （±Inf 由 `<0||>1` 已拒；错误消息不变）；新增 `config/config_test.go` 三个
+  直接构造 Config 的边界测试。
+- **round 6（adapter 层）**：`adapters/mihomo/config.go`、
+  `adapters/xray/config.go`：各自 `Config.Validate` 的 `SwitchMargin` 检查加
+  `math.IsNaN` 守卫（两 adapter 无 MinConfidence 字段）；新增
+  `adapters/*/config_test.go` 直接构造 Config 调 `Validate()` 的边界测试 +
+  `TestValidConfigBaselinePasses`（DefaultConfig 需补业务必填项的设计说明）。
+- **round 7（legacy 入口 + 全仓审计）**：`selection/selection.go`：
+  `Policy.Validate()`（`MinScore`/`SwitchMargin` 仅拒非有限——绝对分数差语义、
+  不强加 [0,1]）、`NewSelectorChecked` + `Selector.initErr`（旧 `NewSelector`
+  签名保留、`Decide` 报错先于状态修改）；`config/config.go`：
+  `Config.Validate` 增补 `selection.min_score`/`selection.switch_margin` 有限
+  校验（该块经全仓 grep 确认为遗留未接线字段，保留不删）；新增
+  `selection/selector_numeric_test.go`（4 测试，双构造入口 + initErr 状态检查 +
+  NaN gate 绕过对照）。rounds 5–7 每处守卫均做过严格红绿（恒假表达式替换守卫、
+  保持编译，测试红于 "NaN accepted"）。
+- 文档：`docs/architecture.md`（非有限值/构造器/witness 说明，含 Finite-value boundary）、`docs/api.md`（构造函数兼容 + witness 契约 + Numeric safety in selection + Selector 同模式）、`docs/configuration.md`（两类阈值家族：相对收益 [0,1] vs 绝对分数差 finite-only，六个公开入口清单）、`docs/testing.md`（新测试/基准命令）、`docs/pareto-optimization-report.md`（§2.6、§2.7、§5.7、§8 审计表、§9）、`docs/evidence/pareto-optimization/`（证据来源）。
 
 **API 变化**：`NewDecisionEngine` 恢复原签名（无破坏性变化）；新增 `NewDecisionEngineChecked`。`ExcludedPath.Reasons` 保持 `[]string`，Pareto 排除时单 witness；原始文档从未承诺全量支配者枚举，已在注释与 docs 明确。round 3 未改任何导出类型/签名（`evaluated` 为内部类型，`RankValue` 结构未变）；行为变化仅限非有限数值的处理（见 §2.6）。
 
