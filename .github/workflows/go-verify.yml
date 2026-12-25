@@ -53,6 +53,11 @@ jobs:
       - name: go benchmark smoke
         run: go test -run '^$' -bench . -benchtime=1x ./...
       - name: go fuzz smoke
+        # go.mod pins Go >= 1.26.12 (see go.mod). Do not lower it: Go < 1.26.12
+        # contains golang/go#75804, where the fuzz coordinator can spuriously
+        # fail with "context deadline exceeded" during -fuzztime shutdown on
+        # multi-worker runners (observed as a flaky step in PR #9, issue #10).
+        # The fix (CL 774140) was backported to 1.26.12.
         run: go test -run '^$' -fuzz=FuzzComputeIdentity -fuzztime=3s ./domain
 
   tagged:
