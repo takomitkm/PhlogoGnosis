@@ -58,7 +58,7 @@ the reusable library is `domain`, `engine`, `measurement`, `scheduler`, `scoring
 
 ## Build and test
 
-Verified with Go 1.26.8 on linux/amd64:
+Verified with Go 1.27.5 on linux/amd64:
 
 ```bash
 gofmt -l .

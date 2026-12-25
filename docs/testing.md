@@ -8,7 +8,7 @@ go vet ./...
 gofmt -l .
 ```
 
-All standard tests passed in the reconstruction workspace with Go 1.26.8 on linux/amd64.
+All standard tests pass with Go 1.27.5 on linux/amd64.
 
 ## Pareto pre-filter tests
 
