@@ -2,7 +2,7 @@
 
 Requirements:
 
-- Go 1.26.0 or newer (verified with Go 1.26.8 on linux/amd64 and by GitHub Actions on Ubuntu, Windows, and macOS).
+- Go 1.27.5 or newer (verified with Go 1.27.5 on linux/amd64). GitHub Actions runs the full test suite on Ubuntu, a unit subset on Windows, and compile-only checks for Windows and macOS; Windows and macOS runtimes are not executed end-to-end.
 - The only external Go module is `github.com/google/uuid`, declared in `go.mod` and pinned in `go.sum`.
 
 ## Local checks
@@ -81,7 +81,7 @@ They are built for linux/amd64 with `GOAMD64=v1`.
 
 ## Go version boundary
 
-`go.mod` declares `go 1.26.0` and is not lowered for asset-matrix convenience. Go binaries bundle
+`go.mod` requires `go 1.27.5` and is not lowered for asset-matrix convenience. Go binaries bundle
 their runtime, so this release flow does not publish duplicate “legacy Go” variants. Older
 toolchains are explicitly excluded unless a separate compatibility branch with tests exists.
 

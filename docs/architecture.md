@@ -91,6 +91,7 @@ snapshot uses only the fields required by the retained implementation.
 
 ## Platform notes
 
-Verified build/test environment: Go 1.26.8 on linux/amd64. Linux-only tests under `testing/`
-depend on host capabilities (for example `tc`/netem or MPTCP) and report no test files/skip as
-appropriate in ordinary environments. CI runs on Ubuntu.
+Verified build/test environment: Go 1.27.5 on linux/amd64. Windows and macOS assets are
+cross-compiled and checked by CI compile-only/unit gates, not executed end-to-end. Linux-only tests
+under `testing/` depend on host capabilities (for example `tc`/netem or MPTCP) and report no test
+files/skip as appropriate in ordinary environments. CI runs on Ubuntu.

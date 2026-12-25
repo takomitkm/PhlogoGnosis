@@ -22,7 +22,7 @@ import (
 
 //export phlogo_version
 func phlogo_version() *C.char {
-	return C.CString("v0.1.0-reconstructed")
+	return C.CString("v0.1.1")
 }
 
 //export phlogo_free_string
