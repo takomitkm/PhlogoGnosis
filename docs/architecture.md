@@ -57,19 +57,25 @@ absolute score differences (required finite, deliberately not bounded to
 ### Finite-value boundary
 
 The selection pipeline consumes measurements through a single finite-value
-rule (`isFiniteMetric`: not NaN, not ±Inf). `aggregateMetric` only aggregates
-fresh finite samples (including `AggLatest`, which takes the newest fresh
-finite sample); a metric with no usable finite sample stays `Present=false`.
-Hard constraints (`present`/`min`/`max`) fail closed on missing or non-finite
-values (`missing metric <name>` vs `invalid non-finite metric: <name>`),
-`compareRank` treats non-finite values as unusable (sorted after usable values,
-strict weak ordering), `metricConfidence` only counts finite values with finite
-confidence, `relativeGainLexicographic` skips keys unless both sides are
-usable, `assignWeights` ignores non-finite weights and emits finite
-non-negative weights summing to 1, and `outcome` only counts fresh finite
-values (or explicit `MetricFailed` states) as runtime-health evidence. The
-domain `Observation.Validate()` contract is unchanged; filtering happens when
-selection consumes observations. Pareto filtering uses the same predicate.
+rule (`isFiniteMetric`: not NaN, not ±Inf) and a legal-confidence rule
+(`isLegalConfidence`: finite and within [0,1]). `aggregateMetric` only
+aggregates fresh finite samples with legal confidence (including `AggLatest`,
+which takes the newest fresh usable sample); a metric with no usable sample
+stays `Present=false`. Hard constraints (`present`/`min`/`max`) fail closed on
+missing, non-finite or illegally-confident values (`missing metric <name>` vs
+`invalid non-finite metric: <name>` vs `invalid confidence for metric:
+<name>`), `compareRank` treats non-finite values as unusable (sorted after
+usable values, strict weak ordering), `metricConfidence` only counts finite
+values with legal confidence, `relativeGainLexicographic` skips keys unless
+both sides are usable, `assignWeights` ignores non-finite weights and emits
+finite non-negative weights summing to 1, and `outcome` only counts fresh
+finite values with legal confidence (or explicit `MetricFailed` states) as
+runtime-health evidence. The domain boundary is fail-closed as well:
+`Observation.Validate()` rejects non-finite values and any confidence that is
+non-finite or outside [0,1], and `PassiveSample.Validate()` rejects non-finite
+values; selection does not call `Validate()` per observation and applies the
+same filter when consuming observations. Pareto filtering uses the same
+predicate.
 
 ## Security boundary
 

@@ -278,7 +278,7 @@ type evaluated struct {
 	cand           PathCandidate
 	rank           []RankValue
 	metrics        map[string]RankValue
-	invalidMetrics map[string]bool // fresh samples existed but none was finite
+	invalidMetrics map[string]invalidEvidenceKind // fresh samples existed but none was usable (value/confidence reason)
 	confidence     float64
 	freshness      time.Duration
 	reasons        []string
@@ -307,7 +307,9 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	if generation == 0 {
 		return Recommendation{}, fmt.Errorf("selection: generation is required")
 	}
-	policy, ok := e.policies.Get(workload)
+	// peek (not Get) keeps the hot path free of the defensive deep copy: the
+	// decision pipeline only reads the policy and never mutates its slices.
+	policy, ok := e.policies.peek(workload)
 	if !ok {
 		return Recommendation{}, fmt.Errorf("selection: no policy for workload %q", workload)
 	}
@@ -347,7 +349,7 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 			continue
 		}
 		for _, key := range policy.RankKeys {
-			if rv := ev.metrics[key.Metric]; !rv.Present && !ev.invalidMetrics[key.Metric] {
+			if rv := ev.metrics[key.Metric]; !rv.Present && ev.invalidMetrics[key.Metric] == evidenceValid {
 				missingSet[key.Metric] = true
 			}
 		}
@@ -381,36 +383,76 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	}
 	st.lastDecision = now
 
-	// Nothing eligible: keep a still-valid current path, else report failure.
+	// Nothing eligible this round. A pending switch is meaningless while no
+	// candidate is eligible, so reset it: confirmations must not silently keep
+	// accumulating across an eligible-less gap.
 	if len(eligible) == 0 {
+		st.pending, st.pendingWins = "", 0
+		rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
+
+		// Build the exploration output once. The existing cold-start output limit
+		// rule (topN) is kept untouched; a retained current outside that window
+		// is reconstructed with its actual confidence and Weight = 0.
+		var explorationPaths []RankedPath
+		if len(exploration) > 0 {
+			explorationPaths = rankedPaths(exploration, policy, e.topN())
+		}
+
+		// The current path may be kept only if it is still a live exploration
+		// candidate this round — it passed the hard constraints but fell below
+		// the confidence gate. A current path that was excluded (invalid,
+		// expired, stale generation, hard-constraint violation, degraded) or is
+		// simply absent from this round must be dropped, never returned:
+		// adapters apply any non-nil Selected, so returning it while it also
+		// appears in Excluded would push a proven-bad path onto the host.
+		// rec.Previous already holds that dropped current from above.
 		if st.current != "" {
-			for _, cand := range candidates {
-				if cand.Path.ID == st.current {
-					rec.Selected = &RankedPath{Path: cand.Path, Reasons: []string{"retained despite no eligible candidate"}}
-					rec.Reason = "no eligible candidate; current path retained"
-					rec.Confidence = 0
-					rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
-					rec.ReevaluateWhen = []string{"current path becomes eligible again", "new measurement arrives", "config generation changes"}
-					return rec, nil
-				}
+			if retained := currentRanked(exploration, explorationPaths, st.current); retained != nil {
+				rec.Exploration = explorationPaths
+				rec.Selected = retained
+				rec.Provisional = true
+				rec.Confidence = retained.Confidence
+				retained.Reasons = append(retained.Reasons,
+					"retained provisionally: current path passed the hard constraints but fell below the confidence gate")
+				rec.Reason = "no eligible candidate; current path retained provisionally"
+				rec.ReevaluateWhen = []string{"current path rises above the confidence threshold", "new measurement arrives", "config generation changes"}
+				return rec, nil
 			}
 		}
-		if len(exploration) > 0 && st.current == "" {
+
+		// The current path (if any) is excluded or absent this round, so it is no
+		// longer the applied path. Drop it; it is never returned as Selected.
+		droppedCurrent := st.current != ""
+		st.current = ""
+
+		// A surviving exploration path becomes a fresh provisional pick — exactly
+		// the cold-start rule. When a current was just dropped, choosing a
+		// different applied path is a real change, so report it as a provisional
+		// switch and keep Previous pointing at the abandoned path.
+		if len(exploration) > 0 {
 			top := exploration[0]
-			rec.Exploration = rankedPaths(exploration, policy, e.topN())
+			rec.Exploration = explorationPaths
 			rec.Selected = &rec.Exploration[0]
-			rec.Selected.Reasons = append(rec.Selected.Reasons, "cold start: provisional exploration choice, not a verified healthy path")
+			rec.Selected.Reasons = append(rec.Selected.Reasons, "provisional exploration choice, not a verified healthy path")
 			rec.Provisional = true
-			rec.Reason = "cold start: no verified candidate; provisional exploration selection"
 			rec.Confidence = top.confidence
 			st.current = top.cand.Path.ID
 			st.lastSwitch = now
-			rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
+			if droppedCurrent {
+				// rec.Previous already holds the dropped current (set at the top
+				// of Decide from the stored state).
+				rec.Switched = true
+				rec.Reason = "no eligible candidate; provisional selection after dropping an unavailable current path"
+			} else {
+				rec.Reason = "cold start: no verified candidate; provisional exploration selection"
+			}
 			rec.ReevaluateWhen = []string{"confidence rises above threshold", "new measurement arrives"}
 			return rec, nil
 		}
+
+		// Nothing eligible and nothing retainable: report the failure without
+		// fabricating a selection or a switch.
 		rec.Reason = "no eligible candidate and no current path retained"
-		rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
 		rec.ReevaluateWhen = []string{"new measurement arrives", "path validation recovers", "config generation changes"}
 		return rec, nil
 	}
@@ -419,11 +461,10 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	rec.Exploration = rankedPaths(exploration, policy, e.cfg.ExplorationLimit)
 	rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
 	best := rec.Ranked[0]
-	rec.Confidence = best.Confidence
 	rec.DataFreshness = newestFreshnessEligible(eligible, now)
 	rec.ReevaluateWhen = []string{"new measurement arrives", "decision expires", "config generation changes", "current path fails"}
 
-	current := findRanked(rec.Ranked, st.current)
+	current := currentRanked(eligible, rec.Ranked, st.current)
 	switch {
 	case st.current == "":
 		rec.Selected = &rec.Ranked[0]
@@ -489,6 +530,11 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 		}
 	}
 	rec.Selected.Reasons = append(rec.Selected.Reasons, fmt.Sprintf("policy %s", policy.ID))
+	// The recommendation confidence describes the path actually being selected,
+	// not the top-ranked candidate: when hysteresis retains the current path the
+	// caller is being told to trust that path, so its own confidence is the
+	// honest number. (Every branch above assigns Selected, so this is non-nil.)
+	rec.Confidence = rec.Selected.Confidence
 	return rec, nil
 }
 
@@ -525,24 +571,30 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	if cand.Path.Validation == domain.ValidationInvalid || cand.Path.Validation == domain.ValidationExpired {
 		addReason(&ev.reasons, fmt.Sprintf("path validation %s (%s)", cand.Path.Validation, cand.Path.InvalidationReason))
 	}
+	// Runtime health is keyed by path ID, so a stale generation or an
+	// invalid/expired path must never update it: an old incarnation of the same
+	// ID could otherwise inject failures or premature recovery successes.
 	rt := e.pathRuntime(cand.Path.ID)
-	if failed, known, at := outcome(cand, now, maxAge); known && at.After(rt.lastOutcomeAt) {
-		rt.lastOutcomeAt = at
-		if failed {
-			rt.failures++
-			rt.successes = 0
-			if rt.failures >= e.cfg.FailureThreshold {
-				rt.degraded = true
-			}
-		} else if rt.degraded {
-			rt.successes++
-			if rt.successes >= e.cfg.RecoveryThreshold {
-				rt.degraded = false
-				rt.failures = 0
+	if cand.Path.Generation == generation &&
+		cand.Path.Validation != domain.ValidationInvalid && cand.Path.Validation != domain.ValidationExpired {
+		if failed, known, at := outcome(cand, now, maxAge); known && at.After(rt.lastOutcomeAt) {
+			rt.lastOutcomeAt = at
+			if failed {
+				rt.failures++
 				rt.successes = 0
+				if rt.failures >= e.cfg.FailureThreshold {
+					rt.degraded = true
+				}
+			} else if rt.degraded {
+				rt.successes++
+				if rt.successes >= e.cfg.RecoveryThreshold {
+					rt.degraded = false
+					rt.failures = 0
+					rt.successes = 0
+				}
+			} else if rt.failures > 0 {
+				rt.failures--
 			}
-		} else if rt.failures > 0 {
-			rt.failures--
 		}
 	}
 	if rt.degraded {
@@ -563,13 +615,13 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	}
 	for metric := range metrics {
 		agg := aggregationFor(metric, policy)
-		rv, invalid := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+		rv, invalid := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
 		ev.metrics[metric] = rv
-		if invalid && !rv.Present {
+		if invalid != evidenceValid && !rv.Present {
 			if ev.invalidMetrics == nil {
-				ev.invalidMetrics = map[string]bool{}
+				ev.invalidMetrics = map[string]invalidEvidenceKind{}
 			}
-			ev.invalidMetrics[metric] = true
+			ev.invalidMetrics[metric] = invalid
 		}
 		if c, ok := metricConfidence(cand, metric, now, maxAge); ok && c < ev.confidence {
 			ev.confidence = c
@@ -612,9 +664,17 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 			}
 		}
 	}
+	// RankKey is positional: each key carries its own aggregation and direction.
+	// ev.metrics keeps the first aggregation for constraints, weights and Pareto,
+	// so only a later key that names the same metric with a different aggregation
+	// needs a fresh aggregation.
 	presentKeys := 0
 	for _, k := range policy.RankKeys {
 		rv := ev.metrics[k.Metric]
+		if rv.Aggregation != k.Aggregation {
+			rv = aggregateMetric(cand, k.Metric, k.Aggregation, now, maxAge)
+		}
+		rv.Direction = k.Direction
 		ev.rank = append(ev.rank, rv)
 		if rv.Present {
 			presentKeys++
@@ -627,14 +687,20 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	return ev
 }
 
-// unusableReason distinguishes missing data from invalid non-finite data for
-// constraint failure messages. It is only called on failure paths so the
-// normal finite path does not allocate reason strings.
+// unusableReason distinguishes missing data, invalid non-finite values and illegal
+// confidence for constraint failure messages, so an illegal-confidence sample is
+// never mislabelled as missing data or as a non-finite value. When both invalid
+// kinds are present, the value reason leads. It is only called on failure paths so
+// the normal finite path does not allocate reason strings.
 func (ev *evaluated) unusableReason(metric string) string {
-	if ev.invalidMetrics[metric] {
+	switch k := ev.invalidMetrics[metric]; {
+	case k&evidenceNonFiniteValue != 0:
 		return "invalid non-finite metric: " + metric
+	case k&evidenceIllegalConfidence != 0:
+		return "invalid confidence for metric: " + metric
+	default:
+		return "missing metric " + metric
 	}
-	return "missing metric " + metric
 }
 
 func addReason(reasons *[]string, reason string) {
@@ -655,35 +721,67 @@ func (e *DecisionEngine) pathRuntime(id domain.PathID) *pathRuntime {
 	return rt
 }
 
+// aggregationFor returns the aggregation for a metric. An explicit rank key
+// wins; otherwise loss/jitter/throughput metrics default to mean and other
+// metrics to p50. RankKey positions may override this for their own value, but
+// constraints, weights and Pareto-only metrics use this first-aggregation rule.
 func aggregationFor(metric string, policy WorkloadPolicy) Aggregation {
 	for _, k := range policy.RankKeys {
 		if k.Metric == metric {
 			return k.Aggregation
 		}
 	}
-	if metric == MetricLossRate || metric == MetricJitter || strings.HasPrefix(metric, "throughput.") {
+	if metric == MetricLossRate || metric == MetricUDPLossRate || metric == MetricJitter || strings.HasPrefix(metric, "throughput.") {
 		return AggMean
 	}
 	return AggP50
 }
 
+// isLegalConfidence reports whether an observation confidence is legal evidence:
+// finite and within [0,1]. A bare range check is not enough — NaN makes both
+// comparisons false and would silently pass. This is the single criterion used by
+// aggregation, confidence folding, latest-sample selection and health outcomes, so
+// a value sample that fails it cannot act as numeric decision evidence in one
+// place while being skipped in another.
+func isLegalConfidence(conf float64) bool {
+	return isFiniteMetric(conf) && conf >= 0 && conf <= 1
+}
+
+// invalidEvidenceKind classifies why fresh value-carrying samples of a metric were
+// not usable as decision numeric evidence. The kinds are reported separately so an
+// illegal-confidence sample is never mislabelled as missing data or as a non-finite
+// value.
+type invalidEvidenceKind uint8
+
+const (
+	evidenceValid             invalidEvidenceKind = 0
+	evidenceNonFiniteValue    invalidEvidenceKind = 1 << 0
+	evidenceIllegalConfidence invalidEvidenceKind = 1 << 1
+)
+
 // aggregateMetric summarizes a fresh metric series. Missing data is Unknown, not
 // zero; a measured zero stays a measured value.
 func aggregateMetric(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) RankValue {
-	rv, _ := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+	rv, _ := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
 	return rv
 }
 
 // aggregateMetricDetail is aggregateMetric plus an invalid-sample flag. Only
-// fresh, finite samples participate in aggregation (including AggLatest); a
-// fresh sample carrying NaN/+Inf/-Inf is ignored and never becomes a present
-// value or a zero. When at least one fresh value sample existed but no usable
-// aggregate could be produced, the returned RankValue stays Present=false and
-// invalid is true so callers can distinguish invalid data from missing data.
+// fresh, finite samples with legal confidence participate in aggregation
+// (including AggLatest); a fresh sample carrying NaN/+Inf/-Inf is ignored and
+// never becomes a present value or a zero. When at least one fresh value sample
+// existed but no usable aggregate could be produced, the returned RankValue
+// stays Present=false and invalid is true so callers can distinguish invalid
+// data from missing data.
 func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) (RankValue, bool) {
+	rv, kind := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
+	return rv, kind != evidenceValid
+}
+
+func aggregateMetricEvidence(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) (RankValue, invalidEvidenceKind) {
 	rv := RankValue{Metric: metric, Aggregation: agg, State: domain.MetricUnknown}
 	if cand.Series == nil {
-		return rv, false
+		return rv, evidenceValid
 	}
 	series := cand.Series[metric]
 	values := make([]float64, 0, len(series))
@@ -692,7 +790,7 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 	hasLatest := false
 	var nonValueState domain.MetricState
 	var nonValueAt time.Time
-	invalid := false
+	var invalid invalidEvidenceKind
 	for _, o := range series {
 		if !o.IsFresh(now, maxAge) {
 			continue
@@ -700,7 +798,11 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 		if o.State.HasValue() && o.Value != nil {
 			v := *o.Value
 			if !isFiniteMetric(v) {
-				invalid = true
+				invalid |= evidenceNonFiniteValue
+				continue
+			}
+			if !isLegalConfidence(o.Confidence) {
+				invalid |= evidenceIllegalConfidence
 				continue
 			}
 			values = append(values, v)
@@ -730,7 +832,7 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 	if !isFiniteMetric(value) {
 		// Finite inputs can still overflow during aggregation (for example Mean
 		// of two MaxFloat64 values). Treat the result as unusable, never present.
-		return rv, true
+		return rv, invalid | evidenceNonFiniteValue
 	}
 	rv.Present = true
 	rv.State = domain.MetricMeasured
@@ -779,7 +881,7 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
 			continue
 		}
-		if !isFiniteMetric(o.Confidence) {
+		if !isLegalConfidence(o.Confidence) {
 			continue
 		}
 		if !found || o.Confidence < minConfidence {
@@ -790,17 +892,26 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 	return minConfidence, found
 }
 
-// latestUsableObservation returns the newest fresh observation for metric whose
-// state carries a finite value. Stale samples and non-finite values are ignored;
-// earlier fresh finite samples remain candidates.
-func latestUsableObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
+// healthObservation returns the newest fresh observation for one metric series
+// that is usable as health evidence: either an explicit failed attempt
+// (MetricFailed) or a numeric sample whose value is finite and whose confidence
+// is legal. Stale samples, non-finite values and numeric samples with illegal
+// confidence are ignored; earlier fresh usable samples remain candidates. At the
+// same timestamp within the series a failure (numeric failure by series key or
+// MetricFailed) wins over a success, so series order cannot decide health.
+func healthObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
 	var newest domain.Observation
 	found := false
 	for _, o := range cand.Series[metric] {
-		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
+		if !o.IsFresh(now, maxAge) {
 			continue
 		}
-		if !found || o.Timestamp.After(newest.Timestamp) {
+		if o.State != domain.MetricFailed &&
+			(!o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) || !isLegalConfidence(o.Confidence)) {
+			continue
+		}
+		if !found || o.Timestamp.After(newest.Timestamp) ||
+			(o.Timestamp.Equal(newest.Timestamp) && healthFailure(metric, o) && !healthFailure(metric, newest)) {
 			newest = o
 			found = true
 		}
@@ -808,39 +919,80 @@ func latestUsableObservation(cand PathCandidate, metric string, now time.Time, m
 	return newest, found
 }
 
+// healthFailure reports whether a health observation represents a failure,
+// classified by the series key metric. Primary metrics are measured numerically:
+// reachability <= 0 or loss >= 1. For other metrics only an explicit
+// MetricFailed state is a failure, so a measured latency or throughput value
+// never suppresses recovery. MetricFailed carries no numeric value and remains
+// an explicit failure regardless of confidence legality.
+func healthFailure(metric string, o domain.Observation) bool {
+	if o.State == domain.MetricFailed {
+		return true
+	}
+	if !o.State.HasValue() || o.Value == nil {
+		return false
+	}
+	switch metric {
+	case MetricReachability:
+		return *o.Value <= 0
+	case MetricLossRate:
+		return *o.Value >= 1
+	default:
+		return false
+	}
+}
+
+// outcome returns the latest valid health evidence for a candidate. Primary
+// reachability and loss evidence win over fallback metrics; when both primary
+// metrics are present at the same timestamp, reachability takes precedence. The
+// primary scan already resolved same-timestamp ties inside each primary series
+// toward failure (numeric failure or MetricFailed). Fallback metrics are
+// consulted only when neither primary metric has usable evidence, and at the
+// same timestamp a failure wins over a success regardless of map iteration
+// order. Non-finite values and numeric samples with illegal confidence are
+// ignored uniformly for primary and fallback metrics, and each timestamp is
+// counted at most once by the caller (rt.lastOutcomeAt).
 func outcome(cand PathCandidate, now time.Time, maxAge time.Duration) (failed bool, known bool, at time.Time) {
-	if o, ok := latestUsableObservation(cand, MetricReachability, now, maxAge); ok {
-		return *o.Value <= 0, true, o.Timestamp
+	// Primary health evidence: reachability and loss are evaluated across the
+	// whole window so a newer loss failure cannot be masked by an older
+	// reachability success; same-timestamp ties across metrics prefer
+	// reachability.
+	reach, okReach := healthObservation(cand, MetricReachability, now, maxAge)
+	loss, okLoss := healthObservation(cand, MetricLossRate, now, maxAge)
+	switch {
+	case okReach && okLoss:
+		if reach.Timestamp.After(loss.Timestamp) || reach.Timestamp.Equal(loss.Timestamp) {
+			return healthFailure(MetricReachability, reach), true, reach.Timestamp
+		}
+		return healthFailure(MetricLossRate, loss), true, loss.Timestamp
+	case okReach:
+		return healthFailure(MetricReachability, reach), true, reach.Timestamp
+	case okLoss:
+		return healthFailure(MetricLossRate, loss), true, loss.Timestamp
 	}
-	if o, ok := latestUsableObservation(cand, MetricLossRate, now, maxAge); ok {
-		return *o.Value >= 1, true, o.Timestamp
-	}
-	// Fallback: newest fresh observation that can serve as health evidence.
-	// Non-finite values never count as successful measurements.
+	// Fallback: reuse the same per-series health scan so non-finite values and
+	// numeric samples with illegal confidence never count as health evidence,
+	// while MetricFailed keeps its explicit failure semantics. At the same
+	// timestamp a failure wins over a success so map order cannot decide health.
 	var newest domain.Observation
+	newestMetric := ""
 	found := false
-	for _, series := range cand.Series {
-		for _, o := range series {
-			if !o.IsFresh(now, maxAge) {
-				continue
-			}
-			usable := o.State == domain.MetricFailed || (o.State.HasValue() && o.Value != nil && isFiniteMetric(*o.Value))
-			if !usable {
-				continue
-			}
-			if !found || o.Timestamp.After(newest.Timestamp) {
-				newest = o
-				found = true
-			}
+	for metric := range cand.Series {
+		o, ok := healthObservation(cand, metric, now, maxAge)
+		if !ok {
+			continue
+		}
+		if !found || o.Timestamp.After(newest.Timestamp) ||
+			(o.Timestamp.Equal(newest.Timestamp) && healthFailure(metric, o) && !healthFailure(newestMetric, newest)) {
+			newest = o
+			newestMetric = metric
+			found = true
 		}
 	}
 	if !found {
 		return false, false, time.Time{}
 	}
-	if newest.State == domain.MetricFailed {
-		return true, true, newest.Timestamp
-	}
-	return false, true, newest.Timestamp
+	return healthFailure(newestMetric, newest), true, newest.Timestamp
 }
 
 func sortEvaluated(items []evaluated, keys []RankKey) {
@@ -897,6 +1049,16 @@ func compareRank(a, b []RankValue, keys []RankKey) int {
 	return 0
 }
 
+// rankedPathFrom converts one evaluated candidate into its full RankedPath
+// view. It is the single conversion shared by rankedPaths and the hysteresis
+// current lookup, so a path resolved outside the Ranked window carries exactly
+// the same RankKey, Metrics, Confidence, Reasons and LongTerm as one inside it.
+// Weight is left unset here because weights are a property of the weighted set,
+// not of an individual candidate (see assignWeights).
+func rankedPathFrom(ev evaluated) RankedPath {
+	return RankedPath{Path: ev.cand.Path, RankKey: ev.rank, Metrics: ev.metrics, Confidence: ev.confidence, Reasons: ev.reasons, LongTerm: ev.cand.LongTerm}
+}
+
 func rankedPaths(items []evaluated, policy WorkloadPolicy, limit int) []RankedPath {
 	if limit > 0 && len(items) > limit {
 		items = items[:limit]
@@ -906,10 +1068,43 @@ func rankedPaths(items []evaluated, policy WorkloadPolicy, limit int) []RankedPa
 	}
 	out := make([]RankedPath, 0, len(items))
 	for _, ev := range items {
-		out = append(out, RankedPath{Path: ev.cand.Path, RankKey: ev.rank, Metrics: ev.metrics, Confidence: ev.confidence, Reasons: ev.reasons, LongTerm: ev.cand.LongTerm})
+		out = append(out, rankedPathFrom(ev))
 	}
 	assignWeights(out, policy)
 	return out
+}
+
+// currentRanked resolves the current path for hysteresis against the full
+// eligible set instead of the truncated Ranked window.
+//
+// Ranked is a display/weighting window of the best TopN candidates, so with a
+// small TopN the current path can still be perfectly eligible and simply be
+// ranked below the window. Looking it up only inside Ranked would report that
+// as a disappearance and route it through the failover branch, bypassing the
+// switch margin, dwell, cooldown and confirmation requirements. An eligible
+// current is therefore reconstructed with the same conversion as Ranked so the
+// gain is computed against its real rank values, and the genuine failover
+// stays reserved for paths that left eligible altogether (returns nil).
+//
+// A reconstructed current carries Weight = 0: assignWeights normalizes weights
+// over the Ranked window only, so a path outside that window has no share of
+// the dispersion and must not be given an invented one. Its own rank values
+// stay complete, which is all the hysteresis comparison needs.
+func currentRanked(eligible []evaluated, ranked []RankedPath, id domain.PathID) *RankedPath {
+	if id == "" {
+		return nil
+	}
+	if inWindow := findRanked(ranked, id); inWindow != nil {
+		return inWindow
+	}
+	for _, ev := range eligible {
+		if ev.cand.Path.ID != id {
+			continue
+		}
+		off := rankedPathFrom(ev)
+		return &off
+	}
+	return nil
 }
 
 func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
@@ -939,6 +1134,31 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 		weights[i] = w
 		total += w
 	}
+	if !isFiniteMetric(total) {
+		// Finite positive weights can still overflow the sum (for example
+		// MaxFloat64 + MaxFloat64/2). Rescale by the largest valid weight and
+		// re-sum so positive ratios are preserved and invalid entries stay zero
+		// instead of falling back to equal weights.
+		maxWeight := 0.0
+		for _, w := range weights {
+			if w > maxWeight {
+				maxWeight = w
+			}
+		}
+		if maxWeight > 0 {
+			var scaledTotal float64
+			for i := range weights {
+				weights[i] /= maxWeight
+				scaledTotal += weights[i]
+			}
+			if isFiniteMetric(scaledTotal) && scaledTotal > 0 {
+				for i := range paths {
+					paths[i].Weight = weights[i] / scaledTotal
+				}
+				return
+			}
+		}
+	}
 	if !isFiniteMetric(total) || total <= 0 {
 		for i := range paths {
 			paths[i].Weight = 1 / float64(len(paths))
@@ -950,27 +1170,23 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 	}
 }
 
-// relativeGainLexicographic returns the relative gain on the first rank key that
-// actually differs. Using only the first key would make switching impossible
-// whenever that key ties. Only keys where both sides carry usable (present and
-// finite) values participate; NaN/+Inf never reach scoring.RelativeGain. When no
-// usable key differs, comparable is false and the caller must keep the current
-// path without accumulating confirmations. A +Inf result from finite inputs
-// (for example when current <= 0 in a lower-is-better key) keeps its existing
-// immediate-switch meaning.
+// relativeGainLexicographic returns the relative gain on the first rank position
+// that actually differs. Using only the first key would make switching impossible
+// whenever that key ties. Rank positions are matched by index, not by metric name:
+// a policy may rank the same metric under several aggregations, so matching by
+// name would always pick the last one and desynchronize gain from compareRank.
+// Only positions where both sides carry usable (present and finite) values
+// participate; NaN/+Inf never reach scoring.RelativeGain. When no usable position
+// differs, comparable is false and the caller must keep the current path without
+// accumulating confirmations. A +Inf result from finite inputs (for example when
+// current <= 0 in a lower-is-better key) keeps its existing immediate-switch
+// meaning.
 func relativeGainLexicographic(best, current RankedPath, keys []RankKey) (gain float64, comparable bool) {
-	for _, key := range keys {
-		var b, c RankValue
-		for _, rv := range best.RankKey {
-			if rv.Metric == key.Metric {
-				b = rv
-			}
+	for i, key := range keys {
+		if i >= len(best.RankKey) || i >= len(current.RankKey) {
+			break
 		}
-		for _, rv := range current.RankKey {
-			if rv.Metric == key.Metric {
-				c = rv
-			}
-		}
+		b, c := best.RankKey[i], current.RankKey[i]
 		if !isUsableRankValue(b) || !isUsableRankValue(c) {
 			continue
 		}

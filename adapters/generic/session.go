@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"sync"
 	"time"
@@ -132,6 +133,48 @@ func (s *Session) Observe(run measurement.RunResult) {
 	if s.series[pathID] == nil {
 		s.series[pathID] = map[string][]domain.Observation{}
 	}
+	observationReasons := func(res measurement.MatrixResult) []string {
+		var reasons []string
+		seen := map[string]bool{}
+		add := func(reason string) {
+			if reason == "" || seen[reason] {
+				return
+			}
+			seen[reason] = true
+			reasons = append(reasons, reason)
+		}
+		add(res.Err)
+		for _, reason := range res.Reasons {
+			add(reason)
+		}
+		return reasons
+	}
+	validLossRatio := func(v float64) bool {
+		return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= 1
+	}
+	// deriveReachability maps a validated loss-ratio observation onto its
+	// reachability metric. Genuine failed/unknown/unsupported states stay
+	// non-value; zero reachability is recorded as MetricZero, not MetricMeasured.
+	deriveReachability := func(metric string, raw domain.Observation) domain.Observation {
+		derived := domain.Observation{
+			Metric: metric, State: raw.State, Timestamp: raw.Timestamp,
+			Confidence: raw.Confidence, ValidUntil: raw.ValidUntil, Provenance: raw.Provenance,
+			Reasons: append([]string(nil), raw.Reasons...),
+		}
+		if !raw.State.HasValue() || raw.Value == nil {
+			return derived
+		}
+		if *raw.Value >= 1 {
+			zero := 0.0
+			derived.State = domain.MetricZero
+			derived.Value = &zero
+			return derived
+		}
+		one := 1.0
+		derived.State = domain.MetricMeasured
+		derived.Value = &one
+		return derived
+	}
 	for _, res := range run.Results {
 		prov := res.Provenance
 		prov.MeasurementType = res.MatrixID
@@ -147,67 +190,42 @@ func (s *Session) Observe(run measurement.RunResult) {
 		if !ok {
 			continue
 		}
+		derivedMetric := ""
+		switch res.MatrixID {
+		case "TEST_PING_LOSS":
+			derivedMetric = selection.MetricReachability
+		case "UDP_LOSS_RATE":
+			derivedMetric = selection.MetricUDPReachable
+		}
+		reasons := observationReasons(res)
+		state := res.State
 		var value *float64
 		if res.State.HasValue() {
 			v, ok := numeric(res.Value)
-			if !ok {
+			switch {
+			case !ok && derivedMetric == "":
 				continue
+			case !ok:
+				state = domain.MetricUnknown
+				reasons = append(reasons, fmt.Sprintf("%s: invalid loss ratio value %v (%T): must be a finite number within [0,1]", res.MatrixID, res.Value, res.Value))
+			case derivedMetric != "" && !validLossRatio(v):
+				state = domain.MetricUnknown
+				reasons = append(reasons, fmt.Sprintf("%s: invalid loss ratio %v: must be finite and within [0,1]", res.MatrixID, v))
+			default:
+				value = &v
 			}
-			value = &v
 		}
 		o := domain.Observation{
-			Metric: metric, State: res.State, Value: value, Unit: res.Unit,
+			Metric: metric, State: state, Value: value, Unit: res.Unit,
 			Timestamp: time.Unix(0, res.Timestamp).UTC(), Confidence: res.Confidence,
-			ValidUntil: res.ValidUntil, Provenance: prov,
-		}
-		if res.Err != "" {
-			o.Reasons = []string{res.Err}
+			ValidUntil: res.ValidUntil, Provenance: prov, Reasons: reasons,
 		}
 		s.series[pathID][metric] = appendBounded(s.series[pathID][metric], o, 256)
-		if res.MatrixID == "TEST_PING_LOSS" {
-			reachability := 1.0
-			state := domain.MetricMeasured
-			switch {
-			case res.State.HasValue() && value != nil && *value >= 1:
-				reachability = 0
-			case res.State == domain.MetricFailed || res.State == domain.MetricUnsupported:
-				reachability = 0
-				state = res.State
-			case !res.State.HasValue():
-				state = res.State
-				reachability = 0
-			}
-			o2 := domain.Observation{
-				Metric: selection.MetricReachability, State: state, Timestamp: o.Timestamp,
-				Confidence: o.Confidence, ValidUntil: o.ValidUntil, Provenance: prov,
-			}
-			if state.HasValue() {
-				o2.Value = &reachability
-			}
-			s.series[pathID][selection.MetricReachability] = appendBounded(s.series[pathID][selection.MetricReachability], o2, 256)
+		if derivedMetric == "" {
+			continue
 		}
-		if res.MatrixID == "UDP_LOSS_RATE" {
-			reachable := 1.0
-			state := domain.MetricMeasured
-			switch {
-			case res.State.HasValue() && value != nil && *value >= 1:
-				reachable = 0
-			case res.State == domain.MetricFailed || res.State == domain.MetricUnsupported:
-				reachable = 0
-				state = res.State
-			case !res.State.HasValue():
-				state = res.State
-				reachable = 0
-			}
-			o2 := domain.Observation{
-				Metric: selection.MetricUDPReachable, State: state, Timestamp: o.Timestamp,
-				Confidence: o.Confidence, ValidUntil: o.ValidUntil, Provenance: prov,
-			}
-			if state.HasValue() {
-				o2.Value = &reachable
-			}
-			s.series[pathID][selection.MetricUDPReachable] = appendBounded(s.series[pathID][selection.MetricUDPReachable], o2, 256)
-		}
+		derived := deriveReachability(derivedMetric, o)
+		s.series[pathID][derivedMetric] = appendBounded(s.series[pathID][derivedMetric], derived, 256)
 	}
 }
 
@@ -225,8 +243,12 @@ func (s *Session) observeBurstLoss(pathID domain.PathID, res measurement.MatrixR
 	ts := time.Unix(0, res.Timestamp).UTC()
 	appendObs := func(metric string, value float64) {
 		v := value
+		state := domain.MetricMeasured
+		if v == 0 {
+			state = domain.MetricZero
+		}
 		s.series[pathID][metric] = appendBounded(s.series[pathID][metric], domain.Observation{
-			Metric: metric, State: domain.MetricMeasured, Value: &v, Unit: "packets",
+			Metric: metric, State: state, Value: &v, Unit: "packets",
 			Timestamp: ts, Confidence: res.Confidence, ValidUntil: res.ValidUntil, Provenance: prov,
 		}, 256)
 	}

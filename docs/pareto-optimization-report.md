@@ -11,7 +11,7 @@
 
 - 每个候选的 Pareto 指标只做一次 O(n·m) map 读取，摊平成归一化 `[]float64`（HigherIsBetter 取负，IEEE-754 取负对有限值精确），后续支配判断在紧凑向量上进行，消除 O(n²m) 次 map 查询与字符串构造。
 - **完整且有限**的候选进入增量 Skyline；缺任一指标或任一指标为 NaN/±Inf 的候选不参与支配（两个方向都不行），直接保留。**单个非有限候选不会触发全局 pairwise 降级**（上一轮实现有此问题，本轮已删除）。
-- **决策流水线统一有限值边界（round 3）**：聚合只用 fresh 且有限的样本；非有限值在约束中 fail closed、在排序中视为不可用并排在有限值之后、不计入 confidence/gain/weights/runtime health；详见 §2.6。
+- **决策流水线统一有限值边界（round 3）**：聚合只用 fresh 且有限、置信度合法的样本；非有限值与非法置信度在约束中 fail closed、在排序中视为不可用并排在有限值之后、不计入 confidence/gain/weights/runtime health（`5a4287b` 把非法置信度并入同一判据）；详见 §2.6。
 - 增量 Skyline 逐点处理，维护当前前沿；被支配点记录**单个 witness**（独立 oracle 验证为真支配者）。
 - 复杂度：最坏 O(n²·m)；实际比较成本为 O(m·Σᵢ|Fᵢ|)，其中 Fᵢ 是处理第 i 个候选时参与比较的当前前沿——**最终前沿大小不界定中间过程成本**（中间前沿可能先增大后被后来者清空）。空间 O(n·m)（原实现为 O(n²) `dominatedBy`）。
 
@@ -48,9 +48,16 @@
 
 ### 2.2 `Observation.Validate` / 聚合路径审计
 
-- `domain.NewMeasuredObservation()` 接受任意 `float64`（不检查 NaN/Inf）；`Observation.Validate()`（`domain/observation.go:229`）检查 state/value 一致、`MetricZero==0`、Confidence∈[0,1]、时间戳与 provenance，**不检查 NaN/Inf**。
+- `domain.NewMeasuredObservation()` 接受任意 `float64`（不检查 NaN/Inf）；`Observation.Validate()`（`domain/observation.go:229`）检查 state/value 一致、`MetricZero==0`、Confidence∈[0,1]、时间戳与 provenance，**不检查 NaN/Inf**（round 2 审计时点；2026-12-31 已收紧，见下方更新）。
 - `aggregateMetric`/`aggregateValues` 不调用 `Observation.Validate()`；`scoring.Mean`/`Percentile` 对 NaN 会传播 NaN。因此非有限值**可能**出现在任何 RankValue 中，而不只 Pareto 指标。
 - 本轮按任务要求**不修改 domain 数值合同**（会影响全部测量 API/适配器/用户），只在 Pareto 边界落实上述契约。`compareRank` 对 NaN 已有确定性行为（NaN 视为不等，返回 1），不在本轮改动范围；此点记录在 §8 剩余风险。
+
+> **2026-12-31 更新**：上述第 1、3 条是 round 2/3 审计时点的状态。集成树
+> `fix/pg1230-integrated` 的 `fix(evidence): reject illegal confidence as numeric
+> decision evidence`（`5a4287b`）已收紧 domain 合同：`Observation.Validate()` 现拒绝
+> value-carrying 状态的非有限 `Value` 与非有限/越界 `Confidence`（非 value 状态的零
+> 置信度仍合法），`PassiveSample.Validate()` 拒绝非有限字段；selection 在未逐条调用
+> `Validate` 的前提下同步过滤非法置信度并单列约束原因（见 §2.6、§8）。
 
 ### 2.3 非有限值不再全局降级（结构验证）
 
@@ -77,24 +84,30 @@
 
 Round 2 isolated non-finite values at the Pareto filter, but NaN/±Inf could
 still enter the rest of the decision pipeline through ordinary metric
-aggregation. Round 3 closes the decision boundary; the domain contract is
-**not** modified.
+aggregation. Round 3 closes the decision boundary without modifying the domain
+contract at that time; a later `fix(evidence)` commit (`5a4287b`) also
+tightened the domain validators (see item 1).
 
-1. **Domain layer**: `NewMeasuredObservation` still accepts any `float64` and
-   `domain.Observation.Validate()` is unchanged. Raw observations may carry
-   NaN/±Inf; selection is responsible for filtering them when consuming
-   measurement values.
-2. **Aggregation** (`aggregateMetricDetail`/`aggregateValues`): only fresh and
-   finite samples participate in Mean/Median/P50/P95/P99/Min/Max and
-   `AggLatest` (which picks the newest fresh finite observation). Non-finite
-   samples are ignored; if no usable aggregate can be formed (all fresh
-   samples non-finite, or finite inputs overflow during aggregation) the metric
-   stays `Present=false` (never zero). `evaluated.invalidMetrics` records the
-   invalid case internally to distinguish it from missing data; public
-   `RankValue` fields are unchanged.
+1. **Domain layer**: `NewMeasuredObservation` still accepts any `float64`; a later
+   `fix(evidence)` commit (`5a4287b`) tightened `domain.Observation.Validate()`
+   to reject non-finite values under value-carrying states and confidence that
+   is non-finite or outside [0,1], and `domain.PassiveSample.Validate()` to
+   reject non-finite fields. Raw observations may still carry NaN/±Inf until
+   validated; selection does not call `Validate` per observation and is
+   responsible for filtering them when consuming measurement values.
+2. **Aggregation** (`aggregateMetricDetail`/`aggregateValues`): only fresh,
+   finite samples with legal confidence participate in
+   Mean/Median/P50/P95/P99/Min/Max and `AggLatest` (which picks the newest
+   fresh usable observation). Non-finite and illegal-confidence samples are
+   ignored; if no usable aggregate can be formed (all fresh samples invalid, or
+   finite inputs overflow during aggregation) the metric stays `Present=false`
+   (never zero). `evaluated.invalidMetrics` records the invalid kind internally
+   (non-finite value vs illegal confidence) to distinguish it from missing
+   data; public `RankValue` fields are unchanged.
 3. **Hard constraints** (`ConstraintPresent`/`Min`/`Max`): require a usable
-   finite present value; otherwise fail closed with reason
-   `invalid non-finite metric: <name>` (or `missing metric <name>` for
+   finite present value with legal confidence; otherwise fail closed with reason
+   `invalid non-finite metric: <name>` (or `invalid confidence for metric:
+   <name>` for an illegal-confidence sample; `missing metric <name>` for
    genuinely missing data). `Constraint.Validate` rejects non-finite Min/Max
    thresholds; `WorkloadPolicy.Validate` rejects NaN `MinConfidence`.
 4. **Ranking** (`compareRank`/`isUsableRankValue`): usable = `Present` &&
@@ -104,11 +117,13 @@ aggregation. Round 3 closes the decision boundary; the domain contract is
    irreflexivity, asymmetry, transitivity, equivalence transitivity, plus
    randomized multi-key sets). `sortEvaluated` keeps the PathID tie-break;
    finite ordering is unchanged.
-5. **Confidence** (`metricConfidence`): only fresh finite values with finite
-   confidence count. A candidate whose rank keys are all invalid/non-finite
-   has `presentKeys=0` → confidence 0 → the existing cold-start/Exploration
-   path (never a healthy candidate); a NaN confidence cannot raise or bypass
-   the gate.
+5. **Confidence** (`metricConfidence`): only fresh finite values with legal
+   confidence (finite and within [0,1]) count; since `5a4287b`, a value sample
+   whose confidence is non-finite or out of range is not numeric decision
+   evidence at all and cannot contribute a value either. A candidate whose rank
+   keys are all invalid/non-finite has `presentKeys=0` → confidence 0 → the
+   existing cold-start/Exploration path (never a healthy candidate); a NaN
+   confidence cannot raise or bypass the gate.
 6. **RelativeGain / hysteresis** (`relativeGainLexicographic`): returns
    `(gain, comparable)`; only keys usable on both sides participate, so
    NaN/±Inf never reach `scoring.RelativeGain`. When no usable key differs,
@@ -118,16 +133,20 @@ aggregation. Round 3 closes the decision boundary; the domain contract is
    lower-is-better key) keeps its immediate-switch meaning.
 7. **Weights** (`assignWeights`): only present finite weight-metric values
    enter the total; invalid entries get weight 0 and cannot pollute other
-   candidates; a non-finite total falls back to equal weights; all emitted
-   weights are finite, non-negative and sum to 1.
+   candidates; if the finite sum overflows, weights are rescaled by the largest
+   valid weight and re-summed (`84d0e5e`), falling back to equal weights only
+   when no positive finite weight remains; all emitted weights are finite,
+   non-negative and sum to 1.
 8. **Runtime health** (`outcome`): reachability/loss-rate lookups and the
-   fallback newest-observation evidence only accept fresh finite values
-   (`MetricFailed` still counts as a failure); NaN/±Inf never count as a
+   fallback newest-observation evidence only accept fresh finite values with
+   legal confidence (`MetricFailed` still counts as a failure regardless of
+   confidence legality); NaN/±Inf and illegal confidence never count as a
    success or recovery sample and do not change `FailureThreshold` counts.
 9. **Shared boundary**: Pareto and the rest of the decision pipeline use the
-   same `isFiniteMetric` predicate. Non-finite candidates are retained and
-   never dominate in Pareto; non-finite metric values are never usable in
-   constraints, ranking, confidence, gain, weights or runtime health.
+   same `isFiniteMetric` predicate and `isLegalConfidence` rule. Non-finite
+   candidates are retained and never dominate in Pareto; non-finite metric
+   values and illegal-confidence samples are never usable in constraints,
+   ranking, confidence, gain, weights or runtime health.
 
 ### 2.7 DecisionConfig 阈值校验（round 4）
 
@@ -456,7 +475,7 @@ go test ./selection -run '^$' -bench 'Pareto' -benchmem -count=5
 
 ## 8. 剩余风险 / 未解决
 
-- `Observation.Validate()`（domain 合同）仍不拒绝 NaN/Inf——按任务要求未修改；selection 在聚合边界过滤（round 3）。非有限值不再进入可用的 RankValue/排序/约束/confidence/gain/weights/health；若未来要在 domain 层全局拒绝，需要单独设计并影响全部测量/适配器入口。
+- （2026-12-31 已闭合）`Observation.Validate()`（domain 合同）原不拒绝 NaN/Inf；集成树 `fix(evidence)`（`5a4287b`）已收紧：value-carrying 状态的 `Value` 必须有限，`Confidence` 必须有限且 ∈ [0,1]（非 value 状态零置信度仍合法），`PassiveSample.Validate()` 同样拒绝非有限字段。selection 仍不逐条调用 `Validate`，在聚合边界以同一判据过滤非有限值与非法置信度（round 3 + `5a4287b`）。非有限值与非法置信度不进入可用的 RankValue/排序/约束/confidence/gain/weights/health。
 - `compareRank` 微基准因每 key 增加两次有限值位测试而变慢（单次比较约 6.6→10.8 ns；64 项排序 +9.9%，完整 Decide 有限数据 +2.8% 不显著）；如需进一步压缩可预计算 usability 位图，但当前绝对成本很小、保持实现简单。
 - 4096 大 n 的 Original 单样本受 `benchtime` 限制（b.N=1，3 轮）；量级可靠、末位有波动，已标注。
 - （round 7 已闭合）决策阈值配置入口的完整审计与闭合。此前几轮补了相对收益阈值（DecisionEngine 家族）的 NaN 守卫，但**遗漏了两处**：(a) 旧版 `selection.Selector` 的绝对分数差阈值 `Policy.MinScore`/`Policy.SwitchMargin`——`best < current + NaN` 恒 false，NaN margin 会绕过切换幅度门槛，`score < NaN` 恒 false 会绕过 `MinScore` 准入地板，而 `NewSelector(policy)` 对公开构造的非法 Policy 毫无校验；(b) 遗留 `config.SelectionConfig` 的 `MinScore`/`SwitchMargin` 完全未校验。round 7 补：`selection.Policy.Validate()`（仅拒绝非有限，**不强加 [0,1]**——它比较的是 `scoring.MultiScore` 绝对分数，语义不同于相对收益）、`NewSelectorChecked` + `Selector.initErr`（旧 `NewSelector` 单返回值签名保留，非法 Policy 由 `Decide` 报错前不触碰 states）、`Config.Validate` 增补 `selection.min_score`/`selection.switch_margin` 有限值校验。

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 	"time"
@@ -98,20 +99,35 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 	if len(req.Matrices) == 0 {
 		return RunResult{}, errors.New("measurement: no matrices requested")
 	}
+	// Fail closed on an unusable request confidence before resolving any matrix:
+	// a non-finite or out-of-range value cannot be turned into the default 1,
+	// because that would hand full confidence to measurements the caller said
+	// nothing trustworthy about. Zero stays legal and still means "unspecified".
+	if !legalConfidence(req.Confidence) {
+		return RunResult{}, fmt.Errorf("measurement: request confidence %v must be finite and within [0,1]", req.Confidence)
+	}
+	matrices := make([]Matrix, len(req.Matrices))
+	for i, id := range req.Matrices {
+		m, ok := e.registry.Matrix(id)
+		if !ok {
+			return RunResult{}, fmt.Errorf("measurement: matrix %s not registered", id)
+		}
+		matrices[i] = m
+	}
 	prov := requestProvenance(req)
 	out := RunResult{NodeID: req.NodeID, PathID: req.PathID, Generation: req.Generation, StartedAt: time.Now().UTC()}
-	cache := map[string]MacroOutput{}
+	type cachedMacroResult struct {
+		out MacroOutput
+		err error
+	}
+	cache := map[string]cachedMacroResult{}
 	var cacheMu sync.Mutex
 	errorsCh := make(chan error, len(req.Matrices))
 	var wg sync.WaitGroup
 	var resultMu sync.Mutex
 	now := time.Now().UTC()
 
-	for _, id := range req.Matrices {
-		m, ok := e.registry.Matrix(id)
-		if !ok {
-			return RunResult{}, fmt.Errorf("measurement: matrix %s not registered", id)
-		}
+	for _, matrix := range matrices {
 		wg.Add(1)
 		go func(matrix Matrix) {
 			defer wg.Done()
@@ -141,7 +157,8 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 			var macroOut MacroOutput
 			var macroErr error
 			if hit {
-				macroOut = cached
+				macroOut = cached.out
+				macroErr = cached.err
 			} else {
 				macro, ok := e.registry.Macro(matrix.MacroID)
 				if !ok {
@@ -150,20 +167,17 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 				}
 				input := requestInput(req, prov)
 				macroOut, macroErr = macro.Execute(ctx, input)
-				if macroErr != nil {
-					// Isolate macro failure into per-matrix errors; one bad macro
-					// must not abort unrelated matrices.
-					macroOut = MacroOutput{Errors: map[string]string{"macro": macroErr.Error()}}
-				}
+				// Cache the raw (output, error) pair so cache hits classify
+				// identically; a macro failure stays isolated to its matrices.
 				cacheMu.Lock()
-				cache[key] = macroOut
+				cache[key] = cachedMacroResult{out: macroOut, err: macroErr}
 				cacheMu.Unlock()
 			}
 			result := classifyResult(matrix, macroOut, macroErr, req, prov, now)
 			resultMu.Lock()
 			out.Results = append(out.Results, result)
 			resultMu.Unlock()
-		}(m)
+		}(matrix)
 	}
 	wg.Wait()
 	close(errorsCh)
@@ -194,7 +208,10 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 
 // classifyResult turns a macro output into a four-state matrix result. A missing
 // value is Unknown (not zero), an error field is Failed, and an explicit
-// unsupported error is Unsupported.
+// unsupported error is Unsupported. A value-carrying result whose per-key macro
+// confidence is illegal is discarded to Unknown without a value: it is neither
+// decision evidence (confidence 0 would otherwise be legal) nor an explicit
+// failure (which would fabricate runtime-health failure evidence).
 func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Request, prov domain.Provenance, now time.Time) MatrixResult {
 	key := matrix.OutputKey
 	if key == "" {
@@ -203,7 +220,12 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	result := MatrixResult{
 		MatrixID: matrix.ID, NodeID: req.NodeID, PathID: req.PathID,
 		MacroID: matrix.MacroID, Timestamp: now.UnixNano(), Unit: matrix.Unit,
-		Provenance: prov, Confidence: confidenceFor(req, macroOut, key),
+		Provenance: prov,
+	}
+	conf, confInvalid, confReason := confidenceFor(req, macroOut, key)
+	result.Confidence = conf
+	if confReason != "" {
+		result.Reasons = append(result.Reasons, confReason)
 	}
 	if req.ValidFor > 0 {
 		result.ValidUntil = now.Add(req.ValidFor)
@@ -247,6 +269,15 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	if exists && state == domain.MetricMeasured {
 		state = deriveState(raw)
 	}
+	if confInvalid && state.HasValue() {
+		// Malformed macro confidence must not keep the sample: confidence 0 is a
+		// legal value downstream, so a retained value would re-enter selection
+		// aggregation and health as valid evidence. Unknown without a value keeps
+		// it out of both, and stays distinct from Failed so no runtime-health
+		// failure is fabricated for it.
+		state = domain.MetricUnknown
+		result.Reasons = append(result.Reasons, "value discarded: illegal macro confidence")
+	}
 	if !state.HasValue() {
 		result.State = state
 		result.Value = nil
@@ -254,9 +285,6 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	}
 	result.State = state
 	result.Value = raw
-	if result.Confidence == 0 {
-		result.Confidence = 1
-	}
 	return result
 }
 
@@ -292,16 +320,41 @@ func deriveState(raw any) domain.MetricState {
 	return domain.MetricMeasured
 }
 
-func confidenceFor(req Request, out MacroOutput, key string) float64 {
+// confidenceFor resolves the confidence for one matrix and reports whether the
+// per-key macro override was illegal. Both confidence inputs are untrusted. A
+// legal per-key override is taken literally, including an explicit 0 (it is not
+// rewritten to the request default or 1). An illegal override is not a distrust
+// signal but malformed producer output: it is reported with invalid=true so
+// classifyResult discards any value-carrying result rather than keeping the
+// sample under a legalized confidence.
+func confidenceFor(req Request, out MacroOutput, key string) (conf float64, invalid bool, reason string) {
 	if out.Confidence != nil {
 		if c, ok := out.Confidence[key]; ok {
-			return c
+			if legalConfidence(c) {
+				return c, false, ""
+			}
+			return 0, true, fmt.Sprintf("confidence for %s is %v: must be finite and within [0,1]", key, c)
 		}
 	}
+	return confidenceFallback(req), false, ""
+}
+
+// confidenceFallback resolves confidence when no per-key override applies. The
+// request confidence was validated in Run, so only the unspecified 0 (meaning
+// "caller said nothing", i.e. the default 1) and legal fractions reach here.
+func confidenceFallback(req Request) float64 {
 	if req.Confidence > 0 {
 		return req.Confidence
 	}
 	return 1
+}
+
+// legalConfidence reports whether conf is a usable confidence fraction: finite
+// and within [0,1]. It is the same criterion domain.Observation.Validate and
+// selection apply, so a MatrixResult never carries a confidence the downstream
+// contract would reject or that `> 0` style comparisons silently misread.
+func legalConfidence(conf float64) bool {
+	return !math.IsNaN(conf) && !math.IsInf(conf, 0) && conf >= 0 && conf <= 1
 }
 
 func requestProvenance(req Request) domain.Provenance {

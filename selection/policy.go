@@ -176,8 +176,57 @@ func NewPolicyRegistry() *PolicyRegistry {
 	return r
 }
 
+// cloneStrings copies a string slice, preserving the nil / non-nil-empty
+// distinction so a snapshot keeps the shape the caller registered.
+func cloneStrings(src []string) []string {
+	if src == nil {
+		return nil
+	}
+	out := make([]string, len(src))
+	copy(out, src)
+	return out
+}
+
+// cloneConstraints deep-copies a constraint slice: each Constraint is copied by
+// value and its Values backing array is cloned, so a caller holding the result
+// cannot mutate the stored policy through Constraints[i].Value or Values[j].
+func cloneConstraints(src []Constraint) []Constraint {
+	if src == nil {
+		return nil
+	}
+	out := make([]Constraint, len(src))
+	for i, c := range src {
+		c.Values = cloneStrings(c.Values)
+		out[i] = c
+	}
+	return out
+}
+
+// cloneRankKeys copies a rank-key slice. RankKey is scalar-only, so a flat
+// slice copy is already a full independent snapshot.
+func cloneRankKeys(src []RankKey) []RankKey {
+	if src == nil {
+		return nil
+	}
+	out := make([]RankKey, len(src))
+	copy(out, src)
+	return out
+}
+
+// snapshotPolicy returns a WorkloadPolicy whose Constraints (including each
+// Constraint.Values) and RankKeys are independent of src's backing arrays. The
+// scalar fields are copied by value. This is the single deep-copy point shared
+// by Register, Get and ByID so the registry never aliases a caller's slices.
+func snapshotPolicy(src WorkloadPolicy) WorkloadPolicy {
+	src.Constraints = cloneConstraints(src.Constraints)
+	src.RankKeys = cloneRankKeys(src.RankKeys)
+	return src
+}
+
 // Register adds a policy. Registering a new workload is how custom workloads are
 // supported; a later registration for the same workload replaces the earlier one.
+// The registry stores its own deep snapshot, so the caller mutating p (or a
+// slice it shares with p) after Register cannot corrupt the stored policy.
 func (r *PolicyRegistry) Register(p WorkloadPolicy) error {
 	if err := p.Validate(); err != nil {
 		return err
@@ -187,13 +236,16 @@ func (r *PolicyRegistry) Register(p WorkloadPolicy) error {
 	if _, exists := r.byID[p.ID]; exists {
 		return fmt.Errorf("selection: policy %s already registered", p.ID)
 	}
-	r.byID[p.ID] = p
+	r.byID[p.ID] = snapshotPolicy(p)
 	r.byLoad[p.Workload] = p.ID
 	return nil
 }
 
-// Get returns the policy for a workload.
-func (r *PolicyRegistry) Get(w domain.Workload) (WorkloadPolicy, bool) {
+// peek returns the stored policy without copying. It is the internal hot-path
+// accessor: Decide only reads a policy's fields, so it must not pay for a deep
+// copy on every call. The returned slices alias the registry's storage and MUST
+// NOT be mutated by callers — use Get or ByID for an independent handle.
+func (r *PolicyRegistry) peek(w domain.Workload) (WorkloadPolicy, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	id, ok := r.byLoad[w]
@@ -204,12 +256,28 @@ func (r *PolicyRegistry) Get(w domain.Workload) (WorkloadPolicy, bool) {
 	return p, ok
 }
 
-// ByID returns a policy by ID.
+// Get returns an independent snapshot of the policy for a workload. Mutating
+// the result — a Constraint's Value, a Values element, or a RankKey — cannot
+// affect the stored policy, so a caller cannot smuggle an unvalidated value
+// (for example a NaN constraint threshold) past Validate and into Decide.
+func (r *PolicyRegistry) Get(w domain.Workload) (WorkloadPolicy, bool) {
+	p, ok := r.peek(w)
+	if !ok {
+		return WorkloadPolicy{}, false
+	}
+	return snapshotPolicy(p), true
+}
+
+// ByID returns an independent snapshot of a policy by ID, with the same
+// non-aliasing guarantee as Get.
 func (r *PolicyRegistry) ByID(id string) (WorkloadPolicy, bool) {
 	r.mu.RLock()
-	defer r.mu.RUnlock()
 	p, ok := r.byID[id]
-	return p, ok
+	r.mu.RUnlock()
+	if !ok {
+		return WorkloadPolicy{}, false
+	}
+	return snapshotPolicy(p), true
 }
 
 // Workloads returns the registered workloads in deterministic order.

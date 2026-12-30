@@ -37,6 +37,12 @@ whole decision pipeline: strict weak ordering of `compareRank`, finite-only
 aggregation/`AggLatest`, confidence, hard-constraint fail-closed behavior,
 relative-gain/hysteresis, weights, runtime health, an end-to-end `Decide`
 regression, a randomized property test and `FuzzDecideNonFinite`.
+`domain/observation_evidence_test.go` and `selection/confidence_evidence_test.go`
+cover the observation evidence contract: `Observation.Validate()` rejects
+non-finite values and non-finite/out-of-[0,1] confidence (zero confidence for
+non-value states stays valid), `PassiveSample.Validate()` rejects non-finite
+fields, and selection excludes illegal-confidence samples from aggregation,
+confidence, constraints, health outcomes and end-to-end decisions.
 Threshold-validation entry points added in review rounds 4–7 are covered by
 direct-construction tests at each public boundary (never only through a
 downstream constructor): `TestDecisionConfigValidate` +
