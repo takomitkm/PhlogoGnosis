@@ -26,24 +26,38 @@ Commands:
 ## Measurement confidence
 
 `measurement.Executor.Run` applies one criterion to confidence on both inputs:
-finite and within `[0,1]`. `0` stays legal and means "unspecified", which
-resolves to the default `1`.
+finite and within `[0,1]`. The two inputs differ in what an explicit zero means:
 
-- `Request.Confidence` outside that criterion is rejected before any matrix
-  resolves and before any macro starts, with
+- `Request.Confidence` is the request default: zero means "unspecified" and
+  resolves to `1` for matrices without a per-key macro override. A value
+  outside the criterion is rejected before any matrix resolves and before any
+  macro starts, with
   `measurement: request confidence %v must be finite and within [0,1]`.
   Previously a NaN or negative value fell through the `req.Confidence > 0` test
   and silently became the default `1`, so a caller that passed an unusable
   value received full confidence.
-- A `MacroOutput.Confidence` entry that violates the criterion is isolated to
-  its own matrix, like any other macro output defect: the result keeps its
-  value and state, carries the minimum confidence `0`, and names the defect in
-  `MatrixResult.Reasons`. It is never forwarded verbatim and never rewritten to
-  `1`, and the same macro's other keys keep their own confidence.
+- A `MacroOutput.Confidence` entry that satisfies the criterion is taken
+  literally, including an explicit zero: it stays a zero-confidence sample (it
+  is not rewritten to the request default or `1`), and the same macro's other
+  keys keep their own confidence.
+- A `MacroOutput.Confidence` entry that violates the criterion is malformed
+  producer output, not a confidence signal. A value-carrying result cannot keep
+  its value under a legalized confidence `0` (selection accepts `0` as legal
+  evidence), so the matrix is discarded to `MetricUnknown` with `Value == nil`,
+  confidence `0`, and reasons naming both the defect
+  (`confidence for <key> is <value>: must be finite and within [0,1]`) and the
+  discarded value (`value discarded: illegal macro confidence`) in
+  `MatrixResult.Reasons`. It is never forwarded verbatim, never rewritten to
+  `1`, and the discard does not turn it into `MetricFailed`, so it cannot
+  fabricate a runtime-health failure. The discard is isolated to the defective
+  key; the macro's other keys keep their values and confidence, and a real
+  macro failure, explicit failed state, or error-keyed failure stays
+  `MetricFailed`.
 
 `MatrixResult.Confidence` therefore always satisfies the criterion
-`domain.Observation.Validate` and `selection` apply, so no observation or
-health sample inherits an illegal confidence from the measurement layer.
+`domain.Observation.Validate` and `selection` apply, and a value-carrying
+result is never emitted with a legalized confidence that would make malformed
+producer output look like valid decision evidence.
 
 ## Numeric safety in selection
 
@@ -73,12 +87,16 @@ returns it from `Decide` before any per-target state is created.
 
 
 Selection treats NaN, ±Inf and illegal confidence (non-finite or outside [0,1])
-as unusable measurement evidence: only fresh finite observations with legal
-confidence are aggregated, and such values never satisfy hard constraints,
-never order ahead of usable values, never raise confidence or change weights,
-never enter relative-gain/hysteresis comparisons, and never count as
-runtime-health success or failure evidence (`MetricFailed` stays an explicit
-failure). Constraint failure reasons distinguish missing data
+as unusable measurement evidence. Only fresh finite observations with legal
+confidence are aggregated; observations whose value is NaN/±Inf or whose
+confidence is illegal never satisfy hard constraints, never order ahead of
+usable values, never raise confidence or change weights, never enter
+relative-gain/hysteresis comparisons, and never count as runtime-health success
+or failure evidence (except that `MetricFailed` stays an explicit failure). A
+matrix result discarded by the measurement layer for malformed macro confidence
+arrives as `MetricUnknown` without a value (see "Measurement confidence"), so it
+is not aggregated and contributes neither health success nor failure evidence.
+Constraint failure reasons distinguish missing data
 (`missing metric <name>`), non-finite values (`invalid non-finite metric:
 <name>`) and illegal confidence (`invalid confidence for metric: <name>`).
 

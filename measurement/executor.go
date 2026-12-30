@@ -208,7 +208,10 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 
 // classifyResult turns a macro output into a four-state matrix result. A missing
 // value is Unknown (not zero), an error field is Failed, and an explicit
-// unsupported error is Unsupported.
+// unsupported error is Unsupported. A value-carrying result whose per-key macro
+// confidence is illegal is discarded to Unknown without a value: it is neither
+// decision evidence (confidence 0 would otherwise be legal) nor an explicit
+// failure (which would fabricate runtime-health failure evidence).
 func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Request, prov domain.Provenance, now time.Time) MatrixResult {
 	key := matrix.OutputKey
 	if key == "" {
@@ -219,7 +222,7 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 		MacroID: matrix.MacroID, Timestamp: now.UnixNano(), Unit: matrix.Unit,
 		Provenance: prov,
 	}
-	conf, confReason := confidenceFor(req, macroOut, key)
+	conf, confInvalid, confReason := confidenceFor(req, macroOut, key)
 	result.Confidence = conf
 	if confReason != "" {
 		result.Reasons = append(result.Reasons, confReason)
@@ -266,6 +269,15 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	if exists && state == domain.MetricMeasured {
 		state = deriveState(raw)
 	}
+	if confInvalid && state.HasValue() {
+		// Malformed macro confidence must not keep the sample: confidence 0 is a
+		// legal value downstream, so a retained value would re-enter selection
+		// aggregation and health as valid evidence. Unknown without a value keeps
+		// it out of both, and stays distinct from Failed so no runtime-health
+		// failure is fabricated for it.
+		state = domain.MetricUnknown
+		result.Reasons = append(result.Reasons, "value discarded: illegal macro confidence")
+	}
 	if !state.HasValue() {
 		result.State = state
 		result.Value = nil
@@ -308,22 +320,23 @@ func deriveState(raw any) domain.MetricState {
 	return domain.MetricMeasured
 }
 
-func confidenceFor(req Request, out MacroOutput, key string) (float64, string) {
-	// Both confidence inputs are untrusted. A per-key macro override is usable
-	// only when it is a legal fraction; an illegal one is not a distrust signal
-	// but malformed producer output, so it is isolated to this matrix — reported
-	// as the minimum confidence 0, never rewritten to the default 1, which would
-	// hand full trust to a sample whose producer could not describe its own
-	// reliability.
+// confidenceFor resolves the confidence for one matrix and reports whether the
+// per-key macro override was illegal. Both confidence inputs are untrusted. A
+// legal per-key override is taken literally, including an explicit 0 (it is not
+// rewritten to the request default or 1). An illegal override is not a distrust
+// signal but malformed producer output: it is reported with invalid=true so
+// classifyResult discards any value-carrying result rather than keeping the
+// sample under a legalized confidence.
+func confidenceFor(req Request, out MacroOutput, key string) (conf float64, invalid bool, reason string) {
 	if out.Confidence != nil {
 		if c, ok := out.Confidence[key]; ok {
 			if legalConfidence(c) {
-				return c, ""
+				return c, false, ""
 			}
-			return 0, fmt.Sprintf("confidence for %s is %v: must be finite and within [0,1], treated as 0", key, c)
+			return 0, true, fmt.Sprintf("confidence for %s is %v: must be finite and within [0,1]", key, c)
 		}
 	}
-	return confidenceFallback(req), ""
+	return confidenceFallback(req), false, ""
 }
 
 // confidenceFallback resolves confidence when no per-key override applies. The
