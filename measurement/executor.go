@@ -98,20 +98,28 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 	if len(req.Matrices) == 0 {
 		return RunResult{}, errors.New("measurement: no matrices requested")
 	}
+	matrices := make([]Matrix, len(req.Matrices))
+	for i, id := range req.Matrices {
+		m, ok := e.registry.Matrix(id)
+		if !ok {
+			return RunResult{}, fmt.Errorf("measurement: matrix %s not registered", id)
+		}
+		matrices[i] = m
+	}
 	prov := requestProvenance(req)
 	out := RunResult{NodeID: req.NodeID, PathID: req.PathID, Generation: req.Generation, StartedAt: time.Now().UTC()}
-	cache := map[string]MacroOutput{}
+	type cachedMacroResult struct {
+		out MacroOutput
+		err error
+	}
+	cache := map[string]cachedMacroResult{}
 	var cacheMu sync.Mutex
 	errorsCh := make(chan error, len(req.Matrices))
 	var wg sync.WaitGroup
 	var resultMu sync.Mutex
 	now := time.Now().UTC()
 
-	for _, id := range req.Matrices {
-		m, ok := e.registry.Matrix(id)
-		if !ok {
-			return RunResult{}, fmt.Errorf("measurement: matrix %s not registered", id)
-		}
+	for _, matrix := range matrices {
 		wg.Add(1)
 		go func(matrix Matrix) {
 			defer wg.Done()
@@ -141,7 +149,8 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 			var macroOut MacroOutput
 			var macroErr error
 			if hit {
-				macroOut = cached
+				macroOut = cached.out
+				macroErr = cached.err
 			} else {
 				macro, ok := e.registry.Macro(matrix.MacroID)
 				if !ok {
@@ -150,20 +159,17 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 				}
 				input := requestInput(req, prov)
 				macroOut, macroErr = macro.Execute(ctx, input)
-				if macroErr != nil {
-					// Isolate macro failure into per-matrix errors; one bad macro
-					// must not abort unrelated matrices.
-					macroOut = MacroOutput{Errors: map[string]string{"macro": macroErr.Error()}}
-				}
+				// Cache the raw (output, error) pair so cache hits classify
+				// identically; a macro failure stays isolated to its matrices.
 				cacheMu.Lock()
-				cache[key] = macroOut
+				cache[key] = cachedMacroResult{out: macroOut, err: macroErr}
 				cacheMu.Unlock()
 			}
 			result := classifyResult(matrix, macroOut, macroErr, req, prov, now)
 			resultMu.Lock()
 			out.Results = append(out.Results, result)
 			resultMu.Unlock()
-		}(m)
+		}(matrix)
 	}
 	wg.Wait()
 	close(errorsCh)
@@ -254,9 +260,6 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	}
 	result.State = state
 	result.Value = raw
-	if result.Confidence == 0 {
-		result.Confidence = 1
-	}
 	return result
 }
 
