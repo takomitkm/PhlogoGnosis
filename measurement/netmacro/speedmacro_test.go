@@ -2,6 +2,7 @@ package netmacro_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -95,6 +96,86 @@ func assertUploadValuesAbsent(t *testing.T, values map[string]any) {
 	}
 }
 
+// speedErrorKeysFor returns every registered http_speed OutputKey attributed to
+// a failed direction, plus the opposite direction's keys so tests can assert
+// their absence. Direction: "download" or "upload".
+func speedErrorKeysFor(r *measurement.Registry, direction string) (failed, opposite []string) {
+	var downloadKeys, uploadKeys []string
+	for _, id := range r.Matrices() {
+		m, ok := r.Matrix(id)
+		if !ok || m.MacroID != "http_speed" || m.OutputKey == "" {
+			continue
+		}
+		switch {
+		case strings.Contains(m.OutputKey, "download"):
+			downloadKeys = append(downloadKeys, m.OutputKey)
+		case strings.Contains(m.OutputKey, "upload"):
+			uploadKeys = append(uploadKeys, m.OutputKey)
+		}
+	}
+	if direction == "download" {
+		return downloadKeys, uploadKeys
+	}
+	return uploadKeys, downloadKeys
+}
+
+// speedMatrixIDs splits every registered http_speed matrix (aliases included)
+// by direction, returning the failing direction's matrix IDs and the opposite
+// direction's matrix IDs.
+func speedMatrixIDs(r *measurement.Registry, direction string) (failed, opposite []string) {
+	var downloadIDs, uploadIDs []string
+	for _, id := range r.Matrices() {
+		m, ok := r.Matrix(id)
+		if !ok || m.MacroID != "http_speed" || m.OutputKey == "" {
+			continue
+		}
+		switch {
+		case strings.Contains(m.OutputKey, "download"):
+			downloadIDs = append(downloadIDs, id)
+		case strings.Contains(m.OutputKey, "upload"):
+			uploadIDs = append(uploadIDs, id)
+		}
+	}
+	if direction == "download" {
+		return downloadIDs, uploadIDs
+	}
+	return uploadIDs, downloadIDs
+}
+
+func assertSpeedErrorKeys(t *testing.T, out measurement.MacroOutput, direction string) {
+	t.Helper()
+	r, err := defaults.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	failed, opposite := speedErrorKeysFor(r, direction)
+	if len(failed) == 0 || len(opposite) == 0 {
+		t.Fatalf("registry has no speed keys: failed=%v opposite=%v", failed, opposite)
+	}
+	for _, key := range failed {
+		if out.Errors[key] == "" {
+			t.Fatalf("expected error on %s key %q, got %#v", direction, key, out.Errors)
+		}
+	}
+	for _, key := range opposite {
+		if msg, ok := out.Errors[key]; ok {
+			t.Fatalf("opposite direction key %q must be absent, got %q (errors=%#v)", key, msg, out.Errors)
+		}
+	}
+	for key := range out.Errors {
+		known := false
+		for _, k := range append(append([]string{}, failed...), opposite...) {
+			if key == k {
+				known = true
+				break
+			}
+		}
+		if !known {
+			t.Fatalf("unexpected error key %q: %#v", key, out.Errors)
+		}
+	}
+}
+
 // F1: a malformed URL must be reported, never passed as a nil *http.Request to
 // client.Do (which panics with a nil pointer dereference).
 func TestSpeedMacroMalformedURLDoesNotPanic(t *testing.T) {
@@ -115,8 +196,10 @@ func TestSpeedMacroMalformedURLDoesNotPanic(t *testing.T) {
 			assertDirectionError(t, out, tc.key, "")
 			if tc.key == "speed.download_avg_bps" {
 				assertDownloadValuesAbsent(t, out.Values)
+				assertSpeedErrorKeys(t, out, "download")
 			} else {
 				assertUploadValuesAbsent(t, out.Values)
+				assertSpeedErrorKeys(t, out, "upload")
 			}
 		})
 	}
@@ -160,8 +243,10 @@ func TestSpeedMacroNonSuccessStatusReportsNoThroughput(t *testing.T) {
 			assertDirectionError(t, out, tc.key, "status")
 			if tc.param == "download_url" {
 				assertDownloadValuesAbsent(t, out.Values)
+				assertSpeedErrorKeys(t, out, "download")
 			} else {
 				assertUploadValuesAbsent(t, out.Values)
+				assertSpeedErrorKeys(t, out, "upload")
 			}
 		})
 	}
@@ -182,10 +267,12 @@ func TestSpeedMacroDownloadBodyReadFailureReportsNoThroughput(t *testing.T) {
 	}
 	assertDirectionError(t, out, "speed.download_avg_bps", "")
 	assertDownloadValuesAbsent(t, out.Values)
+	assertSpeedErrorKeys(t, out, "download")
 }
 
-// F3: errors must be keyed by the real registry OutputKey per direction, so
-// classifyResult marks the corresponding matrix Failed instead of Unknown.
+// F3: errors must be keyed by every registered http_speed OutputKey of the real
+// failing direction, so classifyResult marks all same-direction matrices Failed
+// instead of Unknown, while never polluting the other direction.
 func TestSpeedMacroMatrixKeysOnDirectionalFailure(t *testing.T) {
 	// Guard denies the first configured endpoint before any traffic is sent,
 	// making the macro output deterministic (no HTTP response races).
@@ -193,40 +280,68 @@ func TestSpeedMacroMatrixKeysOnDirectionalFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	r, err := defaults.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
-		name     string
-		params   map[string]any
-		key      string
-		otherKey string
+		name      string
+		params    map[string]any
+		direction string
 	}{
 		{
-			name:     "download-guard-denied",
-			params:   map[string]any{"download_url": "http://127.0.0.1:1/download"},
-			key:      "speed.download_avg_bps",
-			otherKey: "speed.upload_avg_bps",
+			name:      "download-guard-denied",
+			params:    map[string]any{"download_url": "http://127.0.0.1:1/download"},
+			direction: "download",
 		},
 		{
-			name:     "upload-guard-denied",
-			params:   map[string]any{"upload_url": "http://127.0.0.1:1/upload"},
-			key:      "speed.upload_avg_bps",
-			otherKey: "speed.download_avg_bps",
+			name:      "upload-guard-denied",
+			params:    map[string]any{"upload_url": "http://127.0.0.1:1/upload"},
+			direction: "upload",
+		},
+		{
+			name:      "both-configured-download-denied",
+			params:    map[string]any{"download_url": "http://127.0.0.1:1/download", "upload_url": "http://192.0.2.1:9/upload"},
+			direction: "download",
+		},
+		{
+			name:      "both-configured-upload-denied",
+			params:    map[string]any{"download_url": "http://192.0.2.1:9/download", "upload_url": "http://127.0.0.1:1/upload"},
+			direction: "upload",
 		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			in := speedTestInput(tc.params, "http://127.0.0.1:1")
 			in.Guard = guard
-			byMatrix := speedMatrixState(t, context.Background(), in, []string{"SPEED_DOWNLOAD_AVG", "SPEED_UPLOAD_AVG"})
-			wantFailed := "SPEED_DOWNLOAD_AVG"
-			wantUnknown := "SPEED_UPLOAD_AVG"
-			if tc.key == "speed.upload_avg_bps" {
-				wantFailed, wantUnknown = "SPEED_UPLOAD_AVG", "SPEED_DOWNLOAD_AVG"
+			out, err := netmacro.SpeedMacro{}.Execute(context.Background(), in)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if res := byMatrix[wantFailed]; res.State != domain.MetricFailed || res.Value != nil || res.Err == "" {
-				t.Fatalf("%s must be Failed with error, got %+v", wantFailed, res)
+			assertSpeedErrorKeys(t, out, tc.direction)
+			failedIDs, oppositeIDs := speedMatrixIDs(r, tc.direction)
+			matrices := append(append([]string{}, failedIDs...), oppositeIDs...)
+			byMatrix := speedMatrixState(t, context.Background(), in, matrices)
+			for _, id := range failedIDs {
+				if res := byMatrix[id]; res.State != domain.MetricFailed || res.Value != nil || res.Err == "" {
+					t.Fatalf("%s must be Failed with error, got %+v", id, res)
+				}
 			}
-			if res := byMatrix[wantUnknown]; res.State != domain.MetricUnknown || res.Value != nil || res.Err != "" {
-				t.Fatalf("%s must remain Unknown without pollution, got %+v", wantUnknown, res)
+			for _, id := range oppositeIDs {
+				if res := byMatrix[id]; res.State != domain.MetricUnknown || res.Value != nil || res.Err != "" {
+					t.Fatalf("%s must remain Unknown without pollution, got %+v", id, res)
+				}
+			}
+			// Alias matrices share an OutputKey with the primary speed matrices.
+			for _, alias := range []string{"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND"} {
+				res := byMatrix[alias]
+				if tc.direction == "download" {
+					if res.State != domain.MetricFailed || res.Err == "" {
+						t.Fatalf("download alias %s must be Failed, got %+v", alias, res)
+					}
+				} else if res.State != domain.MetricUnknown || res.Err != "" {
+					t.Fatalf("upload alias %s must remain Unknown, got %+v", alias, res)
+				}
 			}
 		})
 	}
@@ -252,16 +367,30 @@ func TestSpeedMacroMixedDirectionCombinations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(out.Errors) != 1 || out.Errors["speed.download_avg_bps"] == "" {
-			t.Fatalf("expected only download error under real key, got %#v", out.Errors)
-		}
+		assertSpeedErrorKeys(t, out, "download")
 		assertDownloadValuesAbsent(t, out.Values)
 		if out.Values["transfer.upload_bytes"] != 4096.0 {
 			t.Fatalf("upload must be unaffected: values=%#v", out.Values)
 		}
-		byMatrix := speedMatrixState(t, context.Background(), in, []string{"SPEED_DOWNLOAD_AVG", "SPEED_UPLOAD_AVG"})
-		if byMatrix["SPEED_DOWNLOAD_AVG"].State != domain.MetricFailed || !byMatrix["SPEED_UPLOAD_AVG"].State.HasValue() {
-			t.Fatalf("matrix states = %+v", byMatrix)
+		byMatrix := speedMatrixState(t, context.Background(), in, []string{
+			"SPEED_DOWNLOAD_AVG", "SPEED_DOWNLOAD_BYTES", "SPEED_DOWNLOAD_DURATION",
+			"SPEED_DOWNLOAD_MAX", "SPEED_DOWNLOAD_PER_SECOND", "SPEED_DOWNLOAD_TRUNCATED",
+			"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND",
+			"SPEED_UPLOAD_AVG", "SPEED_UPLOAD_BYTES", "SPEED_UPLOAD_MAX", "SPEED_UPLOAD_PER_SECOND",
+		})
+		for _, id := range []string{
+			"SPEED_DOWNLOAD_AVG", "SPEED_DOWNLOAD_BYTES", "SPEED_DOWNLOAD_DURATION",
+			"SPEED_DOWNLOAD_MAX", "SPEED_DOWNLOAD_PER_SECOND", "SPEED_DOWNLOAD_TRUNCATED",
+			"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND",
+		} {
+			if byMatrix[id].State != domain.MetricFailed {
+				t.Fatalf("%s must be Failed, got %+v", id, byMatrix[id])
+			}
+		}
+		for _, id := range []string{"SPEED_UPLOAD_AVG", "SPEED_UPLOAD_BYTES", "SPEED_UPLOAD_MAX", "SPEED_UPLOAD_PER_SECOND"} {
+			if !byMatrix[id].State.HasValue() {
+				t.Fatalf("%s must stay intact, got %+v", id, byMatrix[id])
+			}
 		}
 	})
 
@@ -282,46 +411,174 @@ func TestSpeedMacroMixedDirectionCombinations(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(out.Errors) != 1 || out.Errors["speed.upload_avg_bps"] == "" {
-			t.Fatalf("expected only upload error under real key, got %#v", out.Errors)
-		}
+		assertSpeedErrorKeys(t, out, "upload")
 		assertUploadValuesAbsent(t, out.Values)
 		if out.Values["transfer.download_bytes"].(float64) != 4096 {
 			t.Fatalf("download must be unaffected: values=%#v", out.Values)
 		}
-		byMatrix := speedMatrixState(t, context.Background(), in, []string{"SPEED_DOWNLOAD_AVG", "SPEED_UPLOAD_AVG"})
-		if !byMatrix["SPEED_DOWNLOAD_AVG"].State.HasValue() || byMatrix["SPEED_UPLOAD_AVG"].State != domain.MetricFailed {
-			t.Fatalf("matrix states = %+v", byMatrix)
+		byMatrix := speedMatrixState(t, context.Background(), in, []string{
+			"SPEED_DOWNLOAD_AVG", "SPEED_DOWNLOAD_BYTES", "SPEED_DOWNLOAD_DURATION",
+			"SPEED_DOWNLOAD_MAX", "SPEED_DOWNLOAD_PER_SECOND", "SPEED_DOWNLOAD_TRUNCATED",
+			"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND",
+			"SPEED_UPLOAD_AVG", "SPEED_UPLOAD_BYTES", "SPEED_UPLOAD_MAX", "SPEED_UPLOAD_PER_SECOND",
+		})
+		for _, id := range []string{"SPEED_UPLOAD_AVG", "SPEED_UPLOAD_BYTES", "SPEED_UPLOAD_MAX", "SPEED_UPLOAD_PER_SECOND"} {
+			if byMatrix[id].State != domain.MetricFailed {
+				t.Fatalf("%s must be Failed, got %+v", id, byMatrix[id])
+			}
+		}
+		for _, id := range []string{
+			"SPEED_DOWNLOAD_AVG", "SPEED_DOWNLOAD_BYTES", "SPEED_DOWNLOAD_DURATION",
+			"SPEED_DOWNLOAD_MAX", "SPEED_DOWNLOAD_PER_SECOND", "SPEED_DOWNLOAD_TRUNCATED",
+			"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND",
+		} {
+			if !byMatrix[id].State.HasValue() {
+				t.Fatalf("%s must stay intact, got %+v", id, byMatrix[id])
+			}
 		}
 	})
 }
 
-// F3+guard: a guard rejection must also surface under a registry key so
-// classifyResult reports Failed rather than Unknown.
+// F3+guard: a guard rejection on either configured endpoint must surface under
+// that endpoint's registry keys, not the other direction's.
 func TestSpeedMacroGuardFailureUsesRegistryKey(t *testing.T) {
 	guard, err := security.NewGuard(security.Policy{DeniedHosts: []string{"127.0.0.1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := speedTestInput(map[string]any{
-		"download_url": "http://127.0.0.1:1/download", "upload_url": "http://127.0.0.1:1/upload",
-	}, "http://127.0.0.1:1")
-	in.Guard = guard
-	// The guard rejects the first configured endpoint before any request is sent,
-	// so the error is reported under that endpoint's primary OutputKey.
-	key := "SPEED_DOWNLOAD_AVG"
-	in.Params["upload_url"] = ""
-	byMatrix := speedMatrixState(t, context.Background(), in, []string{key})
-	if byMatrix[key].State != domain.MetricFailed || byMatrix[key].Err == "" {
-		t.Fatalf("%s must be Failed on guard denial, got %+v", key, byMatrix[key])
+	r, err := defaults.New(nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	in.Params["download_url"] = ""
-	in.Params["upload_url"] = "http://127.0.0.1:1/upload"
-	key = "SPEED_UPLOAD_AVG"
-	byMatrix = speedMatrixState(t, context.Background(), in, []string{key})
-	if byMatrix[key].State != domain.MetricFailed || byMatrix[key].Err == "" {
-		t.Fatalf("%s must be Failed on guard denial, got %+v", key, byMatrix[key])
+	cases := []struct {
+		name      string
+		params    map[string]any
+		direction string
+	}{
+		{"download-only", map[string]any{"download_url": "http://127.0.0.1:1/download"}, "download"},
+		{"upload-only", map[string]any{"upload_url": "http://127.0.0.1:1/upload"}, "upload"},
+		{"both-configured-download-denied", map[string]any{
+			"download_url": "http://127.0.0.1:1/download", "upload_url": "http://192.0.2.1:9/upload",
+		}, "download"},
+		{"both-configured-upload-denied", map[string]any{
+			"download_url": "http://192.0.2.1:9/download", "upload_url": "http://127.0.0.1:1/upload",
+		}, "upload"},
 	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := speedTestInput(tc.params, "http://127.0.0.1:1")
+			in.Guard = guard
+			out, err := netmacro.SpeedMacro{}.Execute(context.Background(), in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertSpeedErrorKeys(t, out, tc.direction)
+			failedIDs, oppositeIDs := speedMatrixIDs(r, tc.direction)
+			matrixIDs := append(append([]string{}, failedIDs...), oppositeIDs...)
+			byMatrix := speedMatrixState(t, context.Background(), in, matrixIDs)
+			for _, id := range failedIDs {
+				if res := byMatrix[id]; res.State != domain.MetricFailed || res.Err == "" {
+					t.Fatalf("%s must be Failed on guard denial, got %+v", id, res)
+				}
+			}
+			for _, id := range oppositeIDs {
+				if res := byMatrix[id]; res.State != domain.MetricUnknown || res.Err != "" {
+					t.Fatalf("%s must remain Unknown without pollution, got %+v", id, res)
+				}
+			}
+			for _, alias := range []string{"SPEED_AVERAGE", "SPEED_MAX", "SPEED_PER_SECOND"} {
+				res := byMatrix[alias]
+				if tc.direction == "download" {
+					if res.State != domain.MetricFailed || res.Err == "" {
+						t.Fatalf("download alias %s must be Failed, got %+v", alias, res)
+					}
+				} else if res.State != domain.MetricUnknown || res.Err != "" {
+					t.Fatalf("upload alias %s must remain Unknown, got %+v", alias, res)
+				}
+			}
+		})
+	}
+}
+
+func speedResponseReader(t *testing.T, body string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
+func speedTestDialerWithCounter(serverURL string, readBytes *atomic.Int64) func(context.Context) (net.Conn, error) {
+	addr := strings.TrimPrefix(serverURL, "http://")
+	return func(ctx context.Context) (net.Conn, error) {
+		conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "tcp", addr)
+		if err != nil {
+			return nil, err
+		}
+		return &countingConn{Conn: conn, read: readBytes}, nil
+	}
+}
+
+type countingConn struct {
+	net.Conn
+	read *atomic.Int64
+}
+
+func (c *countingConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	c.read.Add(int64(n))
+	return n, err
+}
+
+// F2 guard: non-2xx error pages must be closed without draining to EOF, keeping
+// the read outside the transfer byte budget.
+func TestSpeedMacroErrorPageNotDrained(t *testing.T) {
+	t.Run("download", func(t *testing.T) {
+		body := strings.Repeat("E", 64*1024)
+		var readBytes atomic.Int64
+		url := speedResponseReader(t, body)
+		budget := measurement.NewBudget(0, 1024, time.Hour)
+		in := speedTestInput(map[string]any{"download_url": url}, url)
+		in.DialStream = speedTestDialerWithCounter(url, &readBytes)
+		in.Budget = budget
+		out, err := netmacro.SpeedMacro{}.Execute(context.Background(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertSpeedErrorKeys(t, out, "download")
+		assertDownloadValuesAbsent(t, out.Values)
+		if got := readBytes.Load(); got > 4096 {
+			t.Fatalf("download error page must not be drained past headers, read=%d", got)
+		}
+		if got := budget.UsedByPath(in.PathID); got != 0 {
+			t.Fatalf("download error page must not consume budget, used=%d", got)
+		}
+	})
+
+	t.Run("upload", func(t *testing.T) {
+		body := strings.Repeat("E", 64*1024)
+		var readBytes atomic.Int64
+		url := speedResponseReader(t, body)
+		budget := measurement.NewBudget(0, 4096, time.Hour)
+		in := speedTestInput(map[string]any{"upload_url": url, "upload_bytes": 4096}, url)
+		in.DialStream = speedTestDialerWithCounter(url, &readBytes)
+		in.Budget = budget
+		out, err := netmacro.SpeedMacro{}.Execute(context.Background(), in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertSpeedErrorKeys(t, out, "upload")
+		assertUploadValuesAbsent(t, out.Values)
+		if got := readBytes.Load(); got > 4096 {
+			t.Fatalf("upload error page must not be drained past headers, read=%d", got)
+		}
+		if got := budget.UsedByPath(in.PathID); got != 4096 {
+			t.Fatalf("sent upload bytes must remain charged, used=%d", got)
+		}
+	})
 }
 
 // Budget preservation: bytes already sent are never refunded, while a request

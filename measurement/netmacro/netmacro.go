@@ -193,12 +193,15 @@ func (SpeedMacro) Execute(ctx context.Context, in measurement.MacroInput) (measu
 	downloadURL, _ := in.Params["download_url"].(string)
 	uploadURL, _ := in.Params["upload_url"].(string)
 	if in.Guard != nil {
-		for _, u := range []string{downloadURL, uploadURL} {
-			if u == "" {
+		for _, endpoint := range []struct {
+			url       string
+			direction string
+		}{{downloadURL, speedDownload}, {uploadURL, speedUpload}} {
+			if endpoint.url == "" {
 				continue
 			}
-			if err := in.Guard.CheckURL(ctx, u); err != nil {
-				out.Errors[speedErrorKey(downloadURL, uploadURL)] = err.Error()
+			if err := in.Guard.CheckURL(ctx, endpoint.url); err != nil {
+				setSpeedDirectionError(out, endpoint.direction, err.Error())
 				return out, nil
 			}
 		}
@@ -227,16 +230,32 @@ func (SpeedMacro) Execute(ctx context.Context, in measurement.MacroInput) (measu
 	return out, nil
 }
 
-// speedErrorKey maps a failing direction to the primary OutputKey registered for
-// it, so classifyResult marks the corresponding matrix Failed instead of Unknown.
-func speedErrorKey(downloadURL, uploadURL string) string {
-	if downloadURL != "" {
-		return "speed.download_avg_bps"
+const (
+	speedDownload = "download"
+	speedUpload   = "upload"
+)
+
+// speedDirectionKeys returns every OutputKey registered in the default matrix
+// registry for one transfer direction, so a directional failure marks all
+// related matrices Failed instead of Unknown (including alias matrices).
+func speedDirectionKeys(direction string) []string {
+	keys := []string{"speed." + direction + "_avg_bps", "speed." + direction + "_max_bps",
+		"speed." + direction + "_per_second"}
+	if direction == speedDownload {
+		keys = append(keys, "transfer.download_bytes", "duration.download_ms",
+			"transfer.download_truncated")
+	} else {
+		keys = append(keys, "transfer.upload_bytes")
 	}
-	if uploadURL != "" {
-		return "speed.upload_avg_bps"
+	return keys
+}
+
+// setSpeedDirectionError attributes one reason to all registered keys of the
+// failing direction, without touching the other direction's keys.
+func setSpeedDirectionError(out measurement.MacroOutput, direction, reason string) {
+	for _, key := range speedDirectionKeys(direction) {
+		out.Errors[key] = reason
 	}
-	return "speed"
 }
 
 // speedStatusError rejects non-2xx responses, including redirects that the
@@ -249,33 +268,32 @@ func speedStatusError(resp *http.Response) error {
 }
 
 func runSpeedDownload(ctx context.Context, in measurement.MacroInput, client *http.Client, downloadURL string, maxBytes int64, maxDuration time.Duration, out measurement.MacroOutput) {
-	const errKey = "speed.download_avg_bps"
+	const direction = speedDownload
 	runCtx, cancel := context.WithTimeout(ctx, maxDuration)
 	start := time.Now()
 	req, err := http.NewRequestWithContext(runCtx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		cancel()
-		out.Errors[errKey] = err.Error()
+		setSpeedDirectionError(out, direction, err.Error())
 		return
 	}
 	resp, err := client.Do(req)
 	if err != nil {
 		cancel()
-		out.Errors[errKey] = err.Error()
+		setSpeedDirectionError(out, direction, err.Error())
 		return
 	}
 	if err := speedStatusError(resp); err != nil {
-		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
 		cancel()
-		out.Errors[errKey] = err.Error()
+		setSpeedDirectionError(out, direction, err.Error())
 		return
 	}
 	if in.Budget != nil {
 		if err := in.Budget.Acquire(in.PathID, maxBytes); err != nil {
 			_ = resp.Body.Close()
 			cancel()
-			out.Errors[errKey] = err.Error()
+			setSpeedDirectionError(out, direction, err.Error())
 			return
 		}
 	}
@@ -288,7 +306,7 @@ func runSpeedDownload(ctx context.Context, in measurement.MacroInput, client *ht
 		}
 	}
 	if readErr != nil {
-		out.Errors[errKey] = readErr.Error()
+		setSpeedDirectionError(out, direction, readErr.Error())
 		return
 	}
 	secs := time.Since(start).Seconds()
@@ -305,7 +323,7 @@ func runSpeedDownload(ctx context.Context, in measurement.MacroInput, client *ht
 }
 
 func runSpeedUpload(ctx context.Context, in measurement.MacroInput, client *http.Client, uploadURL string, maxBytes int64, maxDuration time.Duration, out measurement.MacroOutput) {
-	const errKey = "speed.upload_avg_bps"
+	const direction = speedUpload
 	payloadBytes := int64From(in.Params, "upload_bytes", 64*1024)
 	if payloadBytes > maxBytes {
 		payloadBytes = maxBytes
@@ -315,7 +333,7 @@ func runSpeedUpload(ctx context.Context, in measurement.MacroInput, client *http
 	}
 	if in.Budget != nil {
 		if err := in.Budget.Acquire(in.PathID, payloadBytes); err != nil {
-			out.Errors[errKey] = err.Error()
+			setSpeedDirectionError(out, direction, err.Error())
 			return
 		}
 	}
@@ -328,7 +346,7 @@ func runSpeedUpload(ctx context.Context, in measurement.MacroInput, client *http
 		if in.Budget != nil {
 			in.Budget.Release(in.PathID, payloadBytes)
 		}
-		out.Errors[errKey] = err.Error()
+		setSpeedDirectionError(out, direction, err.Error())
 		return
 	}
 	resp, err := client.Do(req)
@@ -337,19 +355,21 @@ func runSpeedUpload(ctx context.Context, in measurement.MacroInput, client *http
 		if in.Budget != nil {
 			in.Budget.Release(in.PathID, payloadBytes)
 		}
-		out.Errors[errKey] = err.Error()
+		setSpeedDirectionError(out, direction, err.Error())
+		return
+	}
+	if statusErr := speedStatusError(resp); statusErr != nil {
+		_ = resp.Body.Close()
+		cancel()
+		// The payload was already sent; never refund bytes that left the host.
+		setSpeedDirectionError(out, direction, statusErr.Error())
 		return
 	}
 	_, copyErr := io.Copy(io.Discard, resp.Body)
 	_ = resp.Body.Close()
 	cancel()
-	if statusErr := speedStatusError(resp); statusErr != nil {
-		// The payload was already sent; never refund bytes that left the host.
-		out.Errors[errKey] = statusErr.Error()
-		return
-	}
 	if copyErr != nil {
-		out.Errors[errKey] = copyErr.Error()
+		setSpeedDirectionError(out, direction, copyErr.Error())
 		return
 	}
 	secs := time.Since(start).Seconds()
