@@ -620,9 +620,17 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 			}
 		}
 	}
+	// RankKey is positional: each key carries its own aggregation and direction.
+	// ev.metrics keeps the first aggregation for constraints, weights and Pareto,
+	// so only a later key that names the same metric with a different aggregation
+	// needs a fresh aggregation.
 	presentKeys := 0
 	for _, k := range policy.RankKeys {
 		rv := ev.metrics[k.Metric]
+		if rv.Aggregation != k.Aggregation {
+			rv = aggregateMetric(cand, k.Metric, k.Aggregation, now, maxAge)
+		}
+		rv.Direction = k.Direction
 		ev.rank = append(ev.rank, rv)
 		if rv.Present {
 			presentKeys++
@@ -669,13 +677,17 @@ func (e *DecisionEngine) pathRuntime(id domain.PathID) *pathRuntime {
 	return rt
 }
 
+// aggregationFor returns the aggregation for a metric. An explicit rank key
+// wins; otherwise loss/jitter/throughput metrics default to mean and other
+// metrics to p50. RankKey positions may override this for their own value, but
+// constraints, weights and Pareto-only metrics use this first-aggregation rule.
 func aggregationFor(metric string, policy WorkloadPolicy) Aggregation {
 	for _, k := range policy.RankKeys {
 		if k.Metric == metric {
 			return k.Aggregation
 		}
 	}
-	if metric == MetricLossRate || metric == MetricJitter || strings.HasPrefix(metric, "throughput.") {
+	if metric == MetricLossRate || metric == MetricUDPLossRate || metric == MetricJitter || strings.HasPrefix(metric, "throughput.") {
 		return AggMean
 	}
 	return AggP50
@@ -1046,27 +1058,23 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 	}
 }
 
-// relativeGainLexicographic returns the relative gain on the first rank key that
-// actually differs. Using only the first key would make switching impossible
-// whenever that key ties. Only keys where both sides carry usable (present and
-// finite) values participate; NaN/+Inf never reach scoring.RelativeGain. When no
-// usable key differs, comparable is false and the caller must keep the current
-// path without accumulating confirmations. A +Inf result from finite inputs
-// (for example when current <= 0 in a lower-is-better key) keeps its existing
-// immediate-switch meaning.
+// relativeGainLexicographic returns the relative gain on the first rank position
+// that actually differs. Using only the first key would make switching impossible
+// whenever that key ties. Rank positions are matched by index, not by metric name:
+// a policy may rank the same metric under several aggregations, so matching by
+// name would always pick the last one and desynchronize gain from compareRank.
+// Only positions where both sides carry usable (present and finite) values
+// participate; NaN/+Inf never reach scoring.RelativeGain. When no usable position
+// differs, comparable is false and the caller must keep the current path without
+// accumulating confirmations. A +Inf result from finite inputs (for example when
+// current <= 0 in a lower-is-better key) keeps its existing immediate-switch
+// meaning.
 func relativeGainLexicographic(best, current RankedPath, keys []RankKey) (gain float64, comparable bool) {
-	for _, key := range keys {
-		var b, c RankValue
-		for _, rv := range best.RankKey {
-			if rv.Metric == key.Metric {
-				b = rv
-			}
+	for i, key := range keys {
+		if i >= len(best.RankKey) || i >= len(current.RankKey) {
+			break
 		}
-		for _, rv := range current.RankKey {
-			if rv.Metric == key.Metric {
-				c = rv
-			}
-		}
+		b, c := best.RankKey[i], current.RankKey[i]
 		if !isUsableRankValue(b) || !isUsableRankValue(c) {
 			continue
 		}
