@@ -178,9 +178,27 @@ func RelativeGain(best, current float64, lowerBetter bool) float64 {
 
 // Normalize maps v into [0,1] using min..max. An empty range returns 0 (callers
 // should prefer recording a missing range as a configuration error).
+//
+// Public semantics are unchanged: Clamp01 still returns NaN for NaN, non-finite
+// bounds keep the results they produced before, and a range whose span is
+// representable takes exactly the same arithmetic path as before.
+//
+// The one case handled additionally is a *finite* range whose span is not
+// representable. Such a range is legitimate — min=-MaxFloat64, max=+MaxFloat64
+// satisfies max > min — yet max-min overflows to +Inf, which collapses every
+// interior position to 0 and turns the upper endpoint into NaN (Inf/Inf). When
+// that happens v, min and max are halved together before the ratio is taken.
+// Halving is exact at these magnitudes and preserves the ratio, so the position
+// keeps its true value instead of collapsing.
 func Normalize(v, min, max float64) float64 {
 	if max <= min {
 		return 0
 	}
-	return Clamp01((v - min) / (max - min))
+	span := max - min
+	if isFiniteFloat(v) && isFiniteFloat(min) && isFiniteFloat(max) && !isFiniteFloat(span) {
+		// Finite bounds with an unrepresentable span: rescale before dividing.
+		v, min, max = v/2, min/2, max/2
+		span = max - min
+	}
+	return Clamp01((v - min) / span)
 }
