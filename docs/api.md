@@ -72,14 +72,23 @@ keeps its signature, stores the error as the selector initialization error and
 returns it from `Decide` before any per-target state is created.
 
 
-Selection treats NaN and ±Inf as unusable measurement values: only fresh
-finite observations are aggregated, and non-finite metric values never satisfy
-hard constraints, never order ahead of usable values, never raise confidence
-or change weights, never enter relative-gain/hysteresis comparisons, and never
-count as runtime-health success or failure evidence. Raw
-`domain.Observation` values may still carry NaN/±Inf (the domain contract is
-unchanged); `DecisionEngine` filters them at the selection boundary. See
-`docs/pareto-optimization-report.md` §2.6.
+Selection treats NaN, ±Inf and illegal confidence (non-finite or outside [0,1])
+as unusable measurement evidence: only fresh finite observations with legal
+confidence are aggregated, and such values never satisfy hard constraints,
+never order ahead of usable values, never raise confidence or change weights,
+never enter relative-gain/hysteresis comparisons, and never count as
+runtime-health success or failure evidence (`MetricFailed` stays an explicit
+failure). Constraint failure reasons distinguish missing data
+(`missing metric <name>`), non-finite values (`invalid non-finite metric:
+<name>`) and illegal confidence (`invalid confidence for metric: <name>`).
+
+The domain boundary is fail-closed too: `domain.Observation.Validate()` rejects
+non-finite `Value` under value-carrying states and any `Confidence` that is
+non-finite or outside [0,1] (zero confidence for non-value states such as
+unknown/failed/unsupported remains valid), and `domain.PassiveSample.Validate()`
+rejects non-finite values. Selection still does not call `Validate` per
+observation; it applies the same finite-value and legal-confidence filter when
+consuming observations. See `docs/pareto-optimization-report.md` §2.6.
 
 ## Selection engine constructor compatibility
 
