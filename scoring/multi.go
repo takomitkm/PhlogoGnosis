@@ -49,6 +49,12 @@ type MultiScore struct {
 
 // ComputeMulti computes a weighted score. Missing metrics are excluded from both
 // numerator and denominator; invalid samples are not treated as zero.
+//
+// Non-finite weights, invalid ranges and unrepresentable aggregates are rejected
+// into Invalid with a reason on their Component instead of producing NaN/±Inf.
+// When the sum of finite effective weights overflows, all effective weights are
+// rescaled by the largest one so the weighted average keeps their relative
+// proportions. Valid finite inputs keep their existing semantics and ordering.
 func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiConfig) MultiScore {
 	result := MultiScore{}
 	metrics := make([]string, 0, len(cfg.Weights))
@@ -56,10 +62,20 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 		metrics = append(metrics, metric)
 	}
 	sort.Strings(metrics)
-	var weightedSum, weightSum float64
+	type contribution struct {
+		normalized      float64
+		effectiveWeight float64
+	}
+	contributions := make([]contribution, 0, len(metrics))
+	maxEffectiveWeight := 0.0
 	for _, metric := range metrics {
 		weight := cfg.Weights[metric]
-		if weight <= 0 {
+		if math.IsNaN(weight) || math.IsInf(weight, 0) {
+			result.Invalid = append(result.Invalid, metric)
+			result.Components = append(result.Components, Component{Metric: metric, Weight: 0, Reason: "non-finite weight"})
+			continue
+		}
+		if weight == 0 || weight < 0 {
 			continue
 		}
 		rawSamples, present := samples[metric]
@@ -70,10 +86,9 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 		}
 		var valueSum, freshnessSum float64
 		validCount := 0
-		invalidCount := 0
+		overflowed := false
 		for _, sample := range rawSamples {
 			if !sample.Valid || math.IsNaN(sample.Value) || math.IsInf(sample.Value, 0) {
-				invalidCount++
 				continue
 			}
 			freshness := 1.0
@@ -83,20 +98,41 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 					freshness = math.Exp(-float64(age) / float64(cfg.Freshness))
 				}
 			}
-			valueSum += sample.Value * freshness
+			if freshness == 0 {
+				// Underflowed freshness carries no weight; a zero/0 mean must not
+				// be mistaken for a valid raw value.
+				continue
+			}
+			contribution := sample.Value * freshness
+			if !isFiniteFloat(contribution) || !isFiniteFloat(valueSum+contribution) || !isFiniteFloat(freshnessSum+freshness) {
+				// Finite inputs can still overflow during accumulation.
+				overflowed = true
+				break
+			}
+			valueSum += contribution
 			freshnessSum += freshness
 			validCount++
 		}
-		if validCount < cfg.MinSamples || validCount == 0 {
+		if overflowed || validCount < cfg.MinSamples || validCount == 0 {
+			reason := "insufficient valid samples"
+			if overflowed {
+				reason = "aggregate overflow"
+			}
 			result.Invalid = append(result.Invalid, metric)
-			result.Components = append(result.Components, Component{Metric: metric, Weight: weight, Reason: "insufficient valid samples"})
+			result.Components = append(result.Components, Component{Metric: metric, Weight: 0, Reason: reason})
 			continue
 		}
 		result.SampleCount += validCount
 		raw := valueSum / freshnessSum
+		if !isFiniteFloat(raw) {
+			result.Invalid = append(result.Invalid, metric)
+			result.Components = append(result.Components, Component{Metric: metric, Weight: 0, Reason: "invalid raw aggregate"})
+			continue
+		}
 		rng, ok := cfg.Ranges[metric]
-		if !ok || rng.Max == rng.Min {
-			result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Weight: weight, Reason: "missing range"})
+		if !ok || !isFiniteFloat(rng.Min) || !isFiniteFloat(rng.Max) || rng.Max <= rng.Min {
+			result.Invalid = append(result.Invalid, metric)
+			result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Weight: 0, Reason: "missing range"})
 			continue
 		}
 		normalized := (raw - rng.Min) / (rng.Max - rng.Min)
@@ -105,14 +141,39 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 		}
 		normalized = clamp01(normalized)
 		effectiveWeight := weight * (freshnessSum / float64(validCount))
-		weightedSum += normalized * effectiveWeight
-		weightSum += effectiveWeight
+		if !isFiniteFloat(effectiveWeight) || effectiveWeight == 0 {
+			result.Invalid = append(result.Invalid, metric)
+			result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Normalized: normalized, Weight: 0, Reason: "invalid effective weight"})
+			continue
+		}
+		contributions = append(contributions, contribution{normalized: normalized, effectiveWeight: effectiveWeight})
+		if effectiveWeight > maxEffectiveWeight {
+			maxEffectiveWeight = effectiveWeight
+		}
 		result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Normalized: normalized, Weight: effectiveWeight, Valid: true})
 	}
-	if weightSum > 0 {
-		result.Value = weightedSum / weightSum
+	if len(contributions) > 0 {
+		var weightedSum, weightSum float64
+		scale := 1.0
+		if maxEffectiveWeight > 0 && maxEffectiveWeight > math.MaxFloat64/float64(len(contributions)) {
+			// Direct summation would overflow; scaling by the largest weight
+			// preserves every relative proportion exactly.
+			scale = maxEffectiveWeight
+		}
+		for _, c := range contributions {
+			ew := c.effectiveWeight / scale
+			weightedSum += c.normalized * ew
+			weightSum += ew
+		}
+		if weightSum > 0 && isFiniteFloat(weightedSum) && isFiniteFloat(weightSum) {
+			result.Value = weightedSum / weightSum
+		}
 	}
 	return result
+}
+
+func isFiniteFloat(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
 }
 
 func clamp01(v float64) float64 {
