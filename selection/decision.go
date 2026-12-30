@@ -383,36 +383,76 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	}
 	st.lastDecision = now
 
-	// Nothing eligible: keep a still-valid current path, else report failure.
+	// Nothing eligible this round. A pending switch is meaningless while no
+	// candidate is eligible, so reset it: confirmations must not silently keep
+	// accumulating across an eligible-less gap.
 	if len(eligible) == 0 {
+		st.pending, st.pendingWins = "", 0
+		rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
+
+		// Build the exploration output once. The existing cold-start output limit
+		// rule (topN) is kept untouched; a retained current must be present
+		// within it to be selectable.
+		var explorationPaths []RankedPath
+		if len(exploration) > 0 {
+			explorationPaths = rankedPaths(exploration, policy, e.topN())
+		}
+
+		// The current path may be kept only if it is still a live exploration
+		// candidate this round — it passed the hard constraints but fell below
+		// the confidence gate. A current path that was excluded (invalid,
+		// expired, stale generation, hard-constraint violation, degraded) or is
+		// simply absent from this round must be dropped, never returned:
+		// adapters apply any non-nil Selected, so returning it while it also
+		// appears in Excluded would push a proven-bad path onto the host.
+		// rec.Previous already holds that dropped current from above.
 		if st.current != "" {
-			for _, cand := range candidates {
-				if cand.Path.ID == st.current {
-					rec.Selected = &RankedPath{Path: cand.Path, Reasons: []string{"retained despite no eligible candidate"}}
-					rec.Reason = "no eligible candidate; current path retained"
-					rec.Confidence = 0
-					rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
-					rec.ReevaluateWhen = []string{"current path becomes eligible again", "new measurement arrives", "config generation changes"}
-					return rec, nil
-				}
+			if retained := findRanked(explorationPaths, st.current); retained != nil {
+				rec.Exploration = explorationPaths
+				rec.Selected = retained
+				rec.Provisional = true
+				rec.Confidence = retained.Confidence
+				retained.Reasons = append(retained.Reasons,
+					"retained provisionally: current path passed the hard constraints but fell below the confidence gate")
+				rec.Reason = "no eligible candidate; current path retained provisionally"
+				rec.ReevaluateWhen = []string{"current path rises above the confidence threshold", "new measurement arrives", "config generation changes"}
+				return rec, nil
 			}
 		}
-		if len(exploration) > 0 && st.current == "" {
+
+		// The current path (if any) is excluded or absent this round, so it is no
+		// longer the applied path. Drop it; it is never returned as Selected.
+		droppedCurrent := st.current != ""
+		st.current = ""
+
+		// A surviving exploration path becomes a fresh provisional pick — exactly
+		// the cold-start rule. When a current was just dropped, choosing a
+		// different applied path is a real change, so report it as a provisional
+		// switch and keep Previous pointing at the abandoned path.
+		if len(exploration) > 0 {
 			top := exploration[0]
-			rec.Exploration = rankedPaths(exploration, policy, e.topN())
+			rec.Exploration = explorationPaths
 			rec.Selected = &rec.Exploration[0]
-			rec.Selected.Reasons = append(rec.Selected.Reasons, "cold start: provisional exploration choice, not a verified healthy path")
+			rec.Selected.Reasons = append(rec.Selected.Reasons, "provisional exploration choice, not a verified healthy path")
 			rec.Provisional = true
-			rec.Reason = "cold start: no verified candidate; provisional exploration selection"
 			rec.Confidence = top.confidence
 			st.current = top.cand.Path.ID
 			st.lastSwitch = now
-			rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
+			if droppedCurrent {
+				// rec.Previous already holds the dropped current (set at the top
+				// of Decide from the stored state).
+				rec.Switched = true
+				rec.Reason = "no eligible candidate; provisional selection after dropping an unavailable current path"
+			} else {
+				rec.Reason = "cold start: no verified candidate; provisional exploration selection"
+			}
 			rec.ReevaluateWhen = []string{"confidence rises above threshold", "new measurement arrives"}
 			return rec, nil
 		}
+
+		// Nothing eligible and nothing retainable: report the failure without
+		// fabricating a selection or a switch.
 		rec.Reason = "no eligible candidate and no current path retained"
-		rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
 		rec.ReevaluateWhen = []string{"new measurement arrives", "path validation recovers", "config generation changes"}
 		return rec, nil
 	}
