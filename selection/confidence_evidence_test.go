@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/takomitkm/PhlogoGnosis/domain"
 )
 
 // Evidence-integrity regression tests for Task E (pg1230-evidence), selection side.
@@ -71,19 +73,25 @@ func TestMetricConfidenceRejectsOutOfRangeFinite(t *testing.T) {
 	}
 }
 
-func TestLatestUsableObservationExcludesIllegalConfidence(t *testing.T) {
+func TestHealthObservationExcludesIllegalConfidence(t *testing.T) {
 	base := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
 	c := NewPathCandidate(testPath(t, "latest-bad.example", ""))
 	// A finite value with illegal confidence is not usable health evidence.
 	addMetricConf(&c, "m", 10, math.NaN(), base.Add(-time.Second))
-	if _, ok := latestUsableObservation(c, "m", base, time.Minute); ok {
-		t.Fatal("illegal-confidence sample must not be usable as latest observation")
+	if _, ok := healthObservation(c, "m", base, time.Minute); ok {
+		t.Fatal("illegal-confidence sample must not be usable as latest health observation")
 	}
 	// A finite value with legal confidence stays usable (guard).
 	good := NewPathCandidate(testPath(t, "latest-good.example", ""))
 	addMetricConf(&good, "m", 10, 0.8, base)
-	if _, ok := latestUsableObservation(good, "m", base, time.Minute); !ok {
+	if _, ok := healthObservation(good, "m", base, time.Minute); !ok {
 		t.Fatal("legal-confidence sample must remain usable")
+	}
+	// An explicit MetricFailed carries no numeric value and remains usable.
+	failed := NewPathCandidate(testPath(t, "latest-failed.example", ""))
+	addFailedObservation(&failed, "m", base)
+	if o, ok := healthObservation(failed, "m", base, time.Minute); !ok || o.State != domain.MetricFailed {
+		t.Fatalf("MetricFailed must remain usable health evidence: %+v ok=%v", o, ok)
 	}
 }
 

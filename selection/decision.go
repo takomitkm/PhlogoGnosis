@@ -527,24 +527,30 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	if cand.Path.Validation == domain.ValidationInvalid || cand.Path.Validation == domain.ValidationExpired {
 		addReason(&ev.reasons, fmt.Sprintf("path validation %s (%s)", cand.Path.Validation, cand.Path.InvalidationReason))
 	}
+	// Runtime health is keyed by path ID, so a stale generation or an
+	// invalid/expired path must never update it: an old incarnation of the same
+	// ID could otherwise inject failures or premature recovery successes.
 	rt := e.pathRuntime(cand.Path.ID)
-	if failed, known, at := outcome(cand, now, maxAge); known && at.After(rt.lastOutcomeAt) {
-		rt.lastOutcomeAt = at
-		if failed {
-			rt.failures++
-			rt.successes = 0
-			if rt.failures >= e.cfg.FailureThreshold {
-				rt.degraded = true
-			}
-		} else if rt.degraded {
-			rt.successes++
-			if rt.successes >= e.cfg.RecoveryThreshold {
-				rt.degraded = false
-				rt.failures = 0
+	if cand.Path.Generation == generation &&
+		cand.Path.Validation != domain.ValidationInvalid && cand.Path.Validation != domain.ValidationExpired {
+		if failed, known, at := outcome(cand, now, maxAge); known && at.After(rt.lastOutcomeAt) {
+			rt.lastOutcomeAt = at
+			if failed {
+				rt.failures++
 				rt.successes = 0
+				if rt.failures >= e.cfg.FailureThreshold {
+					rt.degraded = true
+				}
+			} else if rt.degraded {
+				rt.successes++
+				if rt.successes >= e.cfg.RecoveryThreshold {
+					rt.degraded = false
+					rt.failures = 0
+					rt.successes = 0
+				}
+			} else if rt.failures > 0 {
+				rt.failures--
 			}
-		} else if rt.failures > 0 {
-			rt.failures--
 		}
 	}
 	if rt.degraded {
@@ -830,21 +836,26 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 	return minConfidence, found
 }
 
-// latestUsableObservation returns the newest fresh observation for metric whose
-// state carries a finite value with legal confidence. Stale samples, non-finite
-// values and illegal confidences are ignored; earlier fresh valid samples remain
-// candidates.
-func latestUsableObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
+// healthObservation returns the newest fresh observation for one metric series
+// that is usable as health evidence: either an explicit failed attempt
+// (MetricFailed) or a numeric sample whose value is finite and whose confidence
+// is legal. Stale samples, non-finite values and numeric samples with illegal
+// confidence are ignored; earlier fresh usable samples remain candidates. At the
+// same timestamp within the series a failure (numeric failure by series key or
+// MetricFailed) wins over a success, so series order cannot decide health.
+func healthObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
 	var newest domain.Observation
 	found := false
 	for _, o := range cand.Series[metric] {
-		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
+		if !o.IsFresh(now, maxAge) {
 			continue
 		}
-		if !isLegalConfidence(o.Confidence) {
+		if o.State != domain.MetricFailed &&
+			(!o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) || !isLegalConfidence(o.Confidence)) {
 			continue
 		}
-		if !found || o.Timestamp.After(newest.Timestamp) {
+		if !found || o.Timestamp.After(newest.Timestamp) ||
+			(o.Timestamp.Equal(newest.Timestamp) && healthFailure(metric, o) && !healthFailure(metric, newest)) {
 			newest = o
 			found = true
 		}
@@ -852,42 +863,80 @@ func latestUsableObservation(cand PathCandidate, metric string, now time.Time, m
 	return newest, found
 }
 
+// healthFailure reports whether a health observation represents a failure,
+// classified by the series key metric. Primary metrics are measured numerically:
+// reachability <= 0 or loss >= 1. For other metrics only an explicit
+// MetricFailed state is a failure, so a measured latency or throughput value
+// never suppresses recovery. MetricFailed carries no numeric value and remains
+// an explicit failure regardless of confidence legality.
+func healthFailure(metric string, o domain.Observation) bool {
+	if o.State == domain.MetricFailed {
+		return true
+	}
+	if !o.State.HasValue() || o.Value == nil {
+		return false
+	}
+	switch metric {
+	case MetricReachability:
+		return *o.Value <= 0
+	case MetricLossRate:
+		return *o.Value >= 1
+	default:
+		return false
+	}
+}
+
+// outcome returns the latest valid health evidence for a candidate. Primary
+// reachability and loss evidence win over fallback metrics; when both primary
+// metrics are present at the same timestamp, reachability takes precedence. The
+// primary scan already resolved same-timestamp ties inside each primary series
+// toward failure (numeric failure or MetricFailed). Fallback metrics are
+// consulted only when neither primary metric has usable evidence, and at the
+// same timestamp a failure wins over a success regardless of map iteration
+// order. Non-finite values and numeric samples with illegal confidence are
+// ignored uniformly for primary and fallback metrics, and each timestamp is
+// counted at most once by the caller (rt.lastOutcomeAt).
 func outcome(cand PathCandidate, now time.Time, maxAge time.Duration) (failed bool, known bool, at time.Time) {
-	if o, ok := latestUsableObservation(cand, MetricReachability, now, maxAge); ok {
-		return *o.Value <= 0, true, o.Timestamp
+	// Primary health evidence: reachability and loss are evaluated across the
+	// whole window so a newer loss failure cannot be masked by an older
+	// reachability success; same-timestamp ties across metrics prefer
+	// reachability.
+	reach, okReach := healthObservation(cand, MetricReachability, now, maxAge)
+	loss, okLoss := healthObservation(cand, MetricLossRate, now, maxAge)
+	switch {
+	case okReach && okLoss:
+		if reach.Timestamp.After(loss.Timestamp) || reach.Timestamp.Equal(loss.Timestamp) {
+			return healthFailure(MetricReachability, reach), true, reach.Timestamp
+		}
+		return healthFailure(MetricLossRate, loss), true, loss.Timestamp
+	case okReach:
+		return healthFailure(MetricReachability, reach), true, reach.Timestamp
+	case okLoss:
+		return healthFailure(MetricLossRate, loss), true, loss.Timestamp
 	}
-	if o, ok := latestUsableObservation(cand, MetricLossRate, now, maxAge); ok {
-		return *o.Value >= 1, true, o.Timestamp
-	}
-	// Fallback: newest fresh observation that can serve as health evidence.
-	// A non-finite value, or a finite value with illegal confidence, never counts
-	// as a successful measurement. MetricFailed carries no numeric value and keeps
-	// its existing failure semantics.
+	// Fallback: reuse the same per-series health scan so non-finite values and
+	// numeric samples with illegal confidence never count as health evidence,
+	// while MetricFailed keeps its explicit failure semantics. At the same
+	// timestamp a failure wins over a success so map order cannot decide health.
 	var newest domain.Observation
+	newestMetric := ""
 	found := false
-	for _, series := range cand.Series {
-		for _, o := range series {
-			if !o.IsFresh(now, maxAge) {
-				continue
-			}
-			usable := o.State == domain.MetricFailed ||
-				(o.State.HasValue() && o.Value != nil && isFiniteMetric(*o.Value) && isLegalConfidence(o.Confidence))
-			if !usable {
-				continue
-			}
-			if !found || o.Timestamp.After(newest.Timestamp) {
-				newest = o
-				found = true
-			}
+	for metric := range cand.Series {
+		o, ok := healthObservation(cand, metric, now, maxAge)
+		if !ok {
+			continue
+		}
+		if !found || o.Timestamp.After(newest.Timestamp) ||
+			(o.Timestamp.Equal(newest.Timestamp) && healthFailure(metric, o) && !healthFailure(newestMetric, newest)) {
+			newest = o
+			newestMetric = metric
+			found = true
 		}
 	}
 	if !found {
 		return false, false, time.Time{}
 	}
-	if newest.State == domain.MetricFailed {
-		return true, true, newest.Timestamp
-	}
-	return false, true, newest.Timestamp
+	return healthFailure(newestMetric, newest), true, newest.Timestamp
 }
 
 func sortEvaluated(items []evaluated, keys []RankKey) {
