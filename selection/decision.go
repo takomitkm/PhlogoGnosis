@@ -307,7 +307,9 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	if generation == 0 {
 		return Recommendation{}, fmt.Errorf("selection: generation is required")
 	}
-	policy, ok := e.policies.Get(workload)
+	// peek (not Get) keeps the hot path free of the defensive deep copy: the
+	// decision pipeline only reads the policy and never mutates its slices.
+	policy, ok := e.policies.peek(workload)
 	if !ok {
 		return Recommendation{}, fmt.Errorf("selection: no policy for workload %q", workload)
 	}
