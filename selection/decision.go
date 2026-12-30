@@ -421,11 +421,10 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 	rec.Exploration = rankedPaths(exploration, policy, e.cfg.ExplorationLimit)
 	rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
 	best := rec.Ranked[0]
-	rec.Confidence = best.Confidence
 	rec.DataFreshness = newestFreshnessEligible(eligible, now)
 	rec.ReevaluateWhen = []string{"new measurement arrives", "decision expires", "config generation changes", "current path fails"}
 
-	current := findRanked(rec.Ranked, st.current)
+	current := currentRanked(eligible, rec.Ranked, st.current)
 	switch {
 	case st.current == "":
 		rec.Selected = &rec.Ranked[0]
@@ -491,6 +490,11 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 		}
 	}
 	rec.Selected.Reasons = append(rec.Selected.Reasons, fmt.Sprintf("policy %s", policy.ID))
+	// The recommendation confidence describes the path actually being selected,
+	// not the top-ranked candidate: when hysteresis retains the current path the
+	// caller is being told to trust that path, so its own confidence is the
+	// honest number. (Every branch above assigns Selected, so this is non-nil.)
+	rec.Confidence = rec.Selected.Confidence
 	return rec, nil
 }
 
@@ -1005,6 +1009,16 @@ func compareRank(a, b []RankValue, keys []RankKey) int {
 	return 0
 }
 
+// rankedPathFrom converts one evaluated candidate into its full RankedPath
+// view. It is the single conversion shared by rankedPaths and the hysteresis
+// current lookup, so a path resolved outside the Ranked window carries exactly
+// the same RankKey, Metrics, Confidence, Reasons and LongTerm as one inside it.
+// Weight is left unset here because weights are a property of the weighted set,
+// not of an individual candidate (see assignWeights).
+func rankedPathFrom(ev evaluated) RankedPath {
+	return RankedPath{Path: ev.cand.Path, RankKey: ev.rank, Metrics: ev.metrics, Confidence: ev.confidence, Reasons: ev.reasons, LongTerm: ev.cand.LongTerm}
+}
+
 func rankedPaths(items []evaluated, policy WorkloadPolicy, limit int) []RankedPath {
 	if limit > 0 && len(items) > limit {
 		items = items[:limit]
@@ -1014,10 +1028,43 @@ func rankedPaths(items []evaluated, policy WorkloadPolicy, limit int) []RankedPa
 	}
 	out := make([]RankedPath, 0, len(items))
 	for _, ev := range items {
-		out = append(out, RankedPath{Path: ev.cand.Path, RankKey: ev.rank, Metrics: ev.metrics, Confidence: ev.confidence, Reasons: ev.reasons, LongTerm: ev.cand.LongTerm})
+		out = append(out, rankedPathFrom(ev))
 	}
 	assignWeights(out, policy)
 	return out
+}
+
+// currentRanked resolves the current path for hysteresis against the full
+// eligible set instead of the truncated Ranked window.
+//
+// Ranked is a display/weighting window of the best TopN candidates, so with a
+// small TopN the current path can still be perfectly eligible and simply be
+// ranked below the window. Looking it up only inside Ranked would report that
+// as a disappearance and route it through the failover branch, bypassing the
+// switch margin, dwell, cooldown and confirmation requirements. An eligible
+// current is therefore reconstructed with the same conversion as Ranked so the
+// gain is computed against its real rank values, and the genuine failover
+// stays reserved for paths that left eligible altogether (returns nil).
+//
+// A reconstructed current carries Weight = 0: assignWeights normalizes weights
+// over the Ranked window only, so a path outside that window has no share of
+// the dispersion and must not be given an invented one. Its own rank values
+// stay complete, which is all the hysteresis comparison needs.
+func currentRanked(eligible []evaluated, ranked []RankedPath, id domain.PathID) *RankedPath {
+	if id == "" {
+		return nil
+	}
+	if inWindow := findRanked(ranked, id); inWindow != nil {
+		return inWindow
+	}
+	for _, ev := range eligible {
+		if ev.cand.Path.ID != id {
+			continue
+		}
+		off := rankedPathFrom(ev)
+		return &off
+	}
+	return nil
 }
 
 func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
