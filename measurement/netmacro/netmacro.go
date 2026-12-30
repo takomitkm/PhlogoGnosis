@@ -198,7 +198,7 @@ func (SpeedMacro) Execute(ctx context.Context, in measurement.MacroInput) (measu
 				continue
 			}
 			if err := in.Guard.CheckURL(ctx, u); err != nil {
-				out.Errors["speed"] = err.Error()
+				out.Errors[speedErrorKey(downloadURL, uploadURL)] = err.Error()
 				return out, nil
 			}
 		}
@@ -216,91 +216,151 @@ func (SpeedMacro) Execute(ctx context.Context, in measurement.MacroInput) (measu
 		maxDuration = 4 * time.Second
 	}
 	if downloadURL != "" {
-		runCtx, cancel := context.WithTimeout(ctx, maxDuration)
-		start := time.Now()
-		req, _ := http.NewRequestWithContext(runCtx, http.MethodGet, downloadURL, nil)
-		resp, err := client.Do(req)
-		if err != nil {
-			cancel()
-			out.Errors["download"] = err.Error()
-		} else {
-			if in.Budget != nil {
-				if err := in.Budget.Acquire(in.PathID, maxBytes); err != nil {
-					_ = resp.Body.Close()
-					cancel()
-					out.Errors["download"] = err.Error()
-					return out, nil
-				}
-			}
-			bytesRead, buckets, truncated, readErr := readWithBuckets(resp.Body, maxBytes)
-			_ = resp.Body.Close()
-			cancel()
-			if in.Budget != nil {
-				if unused := maxBytes - bytesRead; unused > 0 {
-					in.Budget.Release(in.PathID, unused)
-				}
-			}
-			if readErr != nil {
-				out.Errors["download"] = readErr.Error()
-			} else {
-				secs := time.Since(start).Seconds()
-				if secs <= 0 {
-					secs = 1e-9
-				}
-				out.Values["speed.download_avg_bps"] = float64(bytesRead) / secs
-				out.Values["speed.download_max_bps"] = maxFloat(buckets)
-				out.Values["speed.download_per_second"] = buckets
-				out.Values["transfer.download_bytes"] = float64(bytesRead)
-				out.Values["duration.download_ms"] = secs * 1000
-				out.Values["transfer.download_truncated"] = truncated
-				out.Values["transfer.download_byte_limit"] = float64(maxBytes)
-			}
-		}
+		runSpeedDownload(ctx, in, client, downloadURL, maxBytes, maxDuration, out)
 	}
 	if uploadURL != "" && ctx.Err() == nil {
-		payloadBytes := int64From(in.Params, "upload_bytes", 64*1024)
-		if payloadBytes > maxBytes {
-			payloadBytes = maxBytes
-		}
-		if payloadBytes < 1 {
-			payloadBytes = 1
-		}
-		if in.Budget != nil {
-			if err := in.Budget.Acquire(in.PathID, payloadBytes); err != nil {
-				out.Errors["upload"] = err.Error()
-				return out, nil
-			}
-		}
-		payload := strings.Repeat("p", int(payloadBytes))
-		runCtx, cancel := context.WithTimeout(ctx, maxDuration)
-		start := time.Now()
-		req, _ := http.NewRequestWithContext(runCtx, http.MethodPost, uploadURL, strings.NewReader(payload))
-		resp, err := client.Do(req)
-		if err != nil {
-			cancel()
-			if in.Budget != nil {
-				in.Budget.Release(in.PathID, payloadBytes)
-			}
-			out.Errors["upload"] = err.Error()
-		} else {
-			_, _ = io.Copy(io.Discard, resp.Body)
-			_ = resp.Body.Close()
-			cancel()
-			secs := time.Since(start).Seconds()
-			if secs <= 0 {
-				secs = 1e-9
-			}
-			out.Values["speed.upload_avg_bps"] = float64(payloadBytes) / secs
-			out.Values["speed.upload_max_bps"] = float64(payloadBytes) / secs
-			out.Values["speed.upload_per_second"] = []float64{float64(payloadBytes) / secs}
-			out.Values["transfer.upload_bytes"] = float64(payloadBytes)
-			out.Values["duration.upload_ms"] = secs * 1000
-		}
+		runSpeedUpload(ctx, in, client, uploadURL, maxBytes, maxDuration, out)
 	}
 	if len(out.Values) == 0 && len(out.Errors) == 0 {
 		return out, errors.New("netmacro: no speed endpoint configured")
 	}
 	return out, nil
+}
+
+// speedErrorKey maps a failing direction to the primary OutputKey registered for
+// it, so classifyResult marks the corresponding matrix Failed instead of Unknown.
+func speedErrorKey(downloadURL, uploadURL string) string {
+	if downloadURL != "" {
+		return "speed.download_avg_bps"
+	}
+	if uploadURL != "" {
+		return "speed.upload_avg_bps"
+	}
+	return "speed"
+}
+
+// speedStatusError rejects non-2xx responses, including redirects that the
+// client deliberately does not follow and error pages carrying a body.
+func speedStatusError(resp *http.Response) error {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("netmacro: speed endpoint returned HTTP status %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func runSpeedDownload(ctx context.Context, in measurement.MacroInput, client *http.Client, downloadURL string, maxBytes int64, maxDuration time.Duration, out measurement.MacroOutput) {
+	const errKey = "speed.download_avg_bps"
+	runCtx, cancel := context.WithTimeout(ctx, maxDuration)
+	start := time.Now()
+	req, err := http.NewRequestWithContext(runCtx, http.MethodGet, downloadURL, nil)
+	if err != nil {
+		cancel()
+		out.Errors[errKey] = err.Error()
+		return
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		cancel()
+		out.Errors[errKey] = err.Error()
+		return
+	}
+	if err := speedStatusError(resp); err != nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		cancel()
+		out.Errors[errKey] = err.Error()
+		return
+	}
+	if in.Budget != nil {
+		if err := in.Budget.Acquire(in.PathID, maxBytes); err != nil {
+			_ = resp.Body.Close()
+			cancel()
+			out.Errors[errKey] = err.Error()
+			return
+		}
+	}
+	bytesRead, buckets, truncated, readErr := readWithBuckets(resp.Body, maxBytes)
+	_ = resp.Body.Close()
+	cancel()
+	if in.Budget != nil {
+		if unused := maxBytes - bytesRead; unused > 0 {
+			in.Budget.Release(in.PathID, unused)
+		}
+	}
+	if readErr != nil {
+		out.Errors[errKey] = readErr.Error()
+		return
+	}
+	secs := time.Since(start).Seconds()
+	if secs <= 0 {
+		secs = 1e-9
+	}
+	out.Values["speed.download_avg_bps"] = float64(bytesRead) / secs
+	out.Values["speed.download_max_bps"] = maxFloat(buckets)
+	out.Values["speed.download_per_second"] = buckets
+	out.Values["transfer.download_bytes"] = float64(bytesRead)
+	out.Values["duration.download_ms"] = secs * 1000
+	out.Values["transfer.download_truncated"] = truncated
+	out.Values["transfer.download_byte_limit"] = float64(maxBytes)
+}
+
+func runSpeedUpload(ctx context.Context, in measurement.MacroInput, client *http.Client, uploadURL string, maxBytes int64, maxDuration time.Duration, out measurement.MacroOutput) {
+	const errKey = "speed.upload_avg_bps"
+	payloadBytes := int64From(in.Params, "upload_bytes", 64*1024)
+	if payloadBytes > maxBytes {
+		payloadBytes = maxBytes
+	}
+	if payloadBytes < 1 {
+		payloadBytes = 1
+	}
+	if in.Budget != nil {
+		if err := in.Budget.Acquire(in.PathID, payloadBytes); err != nil {
+			out.Errors[errKey] = err.Error()
+			return
+		}
+	}
+	payload := strings.Repeat("p", int(payloadBytes))
+	runCtx, cancel := context.WithTimeout(ctx, maxDuration)
+	start := time.Now()
+	req, err := http.NewRequestWithContext(runCtx, http.MethodPost, uploadURL, strings.NewReader(payload))
+	if err != nil {
+		cancel()
+		if in.Budget != nil {
+			in.Budget.Release(in.PathID, payloadBytes)
+		}
+		out.Errors[errKey] = err.Error()
+		return
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		cancel()
+		if in.Budget != nil {
+			in.Budget.Release(in.PathID, payloadBytes)
+		}
+		out.Errors[errKey] = err.Error()
+		return
+	}
+	_, copyErr := io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
+	cancel()
+	if statusErr := speedStatusError(resp); statusErr != nil {
+		// The payload was already sent; never refund bytes that left the host.
+		out.Errors[errKey] = statusErr.Error()
+		return
+	}
+	if copyErr != nil {
+		out.Errors[errKey] = copyErr.Error()
+		return
+	}
+	secs := time.Since(start).Seconds()
+	if secs <= 0 {
+		secs = 1e-9
+	}
+	out.Values["speed.upload_avg_bps"] = float64(payloadBytes) / secs
+	out.Values["speed.upload_max_bps"] = float64(payloadBytes) / secs
+	out.Values["speed.upload_per_second"] = []float64{float64(payloadBytes) / secs}
+	out.Values["transfer.upload_bytes"] = float64(payloadBytes)
+	out.Values["duration.upload_ms"] = secs * 1000
 }
 
 // UDPMacro performs a real UDP request/response and optional STUN binding. It
