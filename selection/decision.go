@@ -1134,6 +1134,31 @@ func assignWeights(paths []RankedPath, policy WorkloadPolicy) {
 		weights[i] = w
 		total += w
 	}
+	if !isFiniteMetric(total) {
+		// Finite positive weights can still overflow the sum (for example
+		// MaxFloat64 + MaxFloat64/2). Rescale by the largest valid weight and
+		// re-sum so positive ratios are preserved and invalid entries stay zero
+		// instead of falling back to equal weights.
+		maxWeight := 0.0
+		for _, w := range weights {
+			if w > maxWeight {
+				maxWeight = w
+			}
+		}
+		if maxWeight > 0 {
+			var scaledTotal float64
+			for i := range weights {
+				weights[i] /= maxWeight
+				scaledTotal += weights[i]
+			}
+			if isFiniteMetric(scaledTotal) && scaledTotal > 0 {
+				for i := range paths {
+					paths[i].Weight = weights[i] / scaledTotal
+				}
+				return
+			}
+		}
+	}
 	if !isFiniteMetric(total) || total <= 0 {
 		for i := range paths {
 			paths[i].Weight = 1 / float64(len(paths))
