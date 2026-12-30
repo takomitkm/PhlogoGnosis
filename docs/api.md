@@ -23,6 +23,28 @@ Commands:
 | `go run ./cmd/phlogognosis-agent -config <file>` | Selection agent helper for external proxy engines |
 | `go run ./cmd/phlogo-e2e` | E2E helper; see command flags in source |
 
+## Measurement confidence
+
+`measurement.Executor.Run` applies one criterion to confidence on both inputs:
+finite and within `[0,1]`. `0` stays legal and means "unspecified", which
+resolves to the default `1`.
+
+- `Request.Confidence` outside that criterion is rejected before any matrix
+  resolves and before any macro starts, with
+  `measurement: request confidence %v must be finite and within [0,1]`.
+  Previously a NaN or negative value fell through the `req.Confidence > 0` test
+  and silently became the default `1`, so a caller that passed an unusable
+  value received full confidence.
+- A `MacroOutput.Confidence` entry that violates the criterion is isolated to
+  its own matrix, like any other macro output defect: the result keeps its
+  value and state, carries the minimum confidence `0`, and names the defect in
+  `MatrixResult.Reasons`. It is never forwarded verbatim and never rewritten to
+  `1`, and the same macro's other keys keep their own confidence.
+
+`MatrixResult.Confidence` therefore always satisfies the criterion
+`domain.Observation.Validate` and `selection` apply, so no observation or
+health sample inherits an illegal confidence from the measurement layer.
+
 ## Numeric safety in selection
 
 `DecisionConfig.Validate` rejects non-finite or out-of-range `MinConfidence`

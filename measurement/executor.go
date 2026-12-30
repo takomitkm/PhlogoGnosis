@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"sync"
 	"time"
@@ -97,6 +98,13 @@ func (e *Executor) Run(ctx context.Context, req Request) (RunResult, error) {
 	}
 	if len(req.Matrices) == 0 {
 		return RunResult{}, errors.New("measurement: no matrices requested")
+	}
+	// Fail closed on an unusable request confidence before resolving any matrix:
+	// a non-finite or out-of-range value cannot be turned into the default 1,
+	// because that would hand full confidence to measurements the caller said
+	// nothing trustworthy about. Zero stays legal and still means "unspecified".
+	if !legalConfidence(req.Confidence) {
+		return RunResult{}, fmt.Errorf("measurement: request confidence %v must be finite and within [0,1]", req.Confidence)
 	}
 	matrices := make([]Matrix, len(req.Matrices))
 	for i, id := range req.Matrices {
@@ -209,7 +217,12 @@ func classifyResult(matrix Matrix, macroOut MacroOutput, macroErr error, req Req
 	result := MatrixResult{
 		MatrixID: matrix.ID, NodeID: req.NodeID, PathID: req.PathID,
 		MacroID: matrix.MacroID, Timestamp: now.UnixNano(), Unit: matrix.Unit,
-		Provenance: prov, Confidence: confidenceFor(req, macroOut, key),
+		Provenance: prov,
+	}
+	conf, confReason := confidenceFor(req, macroOut, key)
+	result.Confidence = conf
+	if confReason != "" {
+		result.Reasons = append(result.Reasons, confReason)
 	}
 	if req.ValidFor > 0 {
 		result.ValidUntil = now.Add(req.ValidFor)
@@ -295,16 +308,40 @@ func deriveState(raw any) domain.MetricState {
 	return domain.MetricMeasured
 }
 
-func confidenceFor(req Request, out MacroOutput, key string) float64 {
+func confidenceFor(req Request, out MacroOutput, key string) (float64, string) {
+	// Both confidence inputs are untrusted. A per-key macro override is usable
+	// only when it is a legal fraction; an illegal one is not a distrust signal
+	// but malformed producer output, so it is isolated to this matrix — reported
+	// as the minimum confidence 0, never rewritten to the default 1, which would
+	// hand full trust to a sample whose producer could not describe its own
+	// reliability.
 	if out.Confidence != nil {
 		if c, ok := out.Confidence[key]; ok {
-			return c
+			if legalConfidence(c) {
+				return c, ""
+			}
+			return 0, fmt.Sprintf("confidence for %s is %v: must be finite and within [0,1], treated as 0", key, c)
 		}
 	}
+	return confidenceFallback(req), ""
+}
+
+// confidenceFallback resolves confidence when no per-key override applies. The
+// request confidence was validated in Run, so only the unspecified 0 (meaning
+// "caller said nothing", i.e. the default 1) and legal fractions reach here.
+func confidenceFallback(req Request) float64 {
 	if req.Confidence > 0 {
 		return req.Confidence
 	}
 	return 1
+}
+
+// legalConfidence reports whether conf is a usable confidence fraction: finite
+// and within [0,1]. It is the same criterion domain.Observation.Validate and
+// selection apply, so a MatrixResult never carries a confidence the downstream
+// contract would reject or that `> 0` style comparisons silently misread.
+func legalConfidence(conf float64) bool {
+	return !math.IsNaN(conf) && !math.IsInf(conf, 0) && conf >= 0 && conf <= 1
 }
 
 func requestProvenance(req Request) domain.Provenance {
