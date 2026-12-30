@@ -109,6 +109,9 @@ func newSelector(policy Policy) (*Selector, error) {
 	if policy.Confirmations < 1 {
 		policy.Confirmations = 1
 	}
+	// Clone the caller-owned slice so later mutations cannot change which
+	// protocols this selector accepts.
+	policy.AllowedProtocols = append([]domain.Protocol(nil), policy.AllowedProtocols...)
 	return &Selector{policy: policy, initErr: initErr, states: map[string]*state{}}, initErr
 }
 
@@ -126,7 +129,9 @@ func (s *Selector) Decide(targetID string, candidates []Candidate, generation ui
 	}
 	eligible := make([]Candidate, 0, len(candidates))
 	for _, c := range candidates {
-		if !c.Healthy || c.SampleCount < s.policy.MinSamples || c.Score.Value < s.policy.MinScore {
+		// Reject non-finite scores before the MinScore comparison: NaN and +Inf
+		// are never below a finite floor, so they would otherwise reach the sort.
+		if !c.Healthy || c.SampleCount < s.policy.MinSamples || !isFiniteMetric(c.Score.Value) || c.Score.Value < s.policy.MinScore {
 			continue
 		}
 		if len(s.policy.AllowedProtocols) > 0 && !protocolAllowed(c.Node.Protocol, s.policy.AllowedProtocols) {
@@ -149,10 +154,11 @@ func (s *Selector) Decide(targetID string, candidates []Candidate, generation ui
 		s.states[targetID] = st
 	}
 	if len(eligible) == 0 {
-		if st.current != "" {
-			return Decision{TargetID: targetID, NodeID: st.current, Previous: st.current,
-				Reason: "no eligible candidate; current path retained", CatalogGeneration: generation, DecidedAt: now}, nil
-		}
+		// Drop the invalid current path and any pending confirmation so the next
+		// eligible candidate starts as an initial selection instead of reviving
+		// stale state, and return the no-eligible error rather than a decision
+		// for the ineligible node.
+		*st = state{}
 		return Decision{}, errors.New("selection: no eligible candidate")
 	}
 	best := eligible[0]
@@ -191,10 +197,9 @@ func (s *Selector) Decide(targetID string, candidates []Candidate, generation ui
 		if st.pendingID != best.Node.ID {
 			st.pendingID = best.Node.ID
 			st.pendingWins = 1
-			return Decision{TargetID: targetID, NodeID: current.Node.ID, Previous: current.Node.ID, Score: current.Score.Value,
-				Reason: "candidate confirmation pending", CatalogGeneration: generation, DecidedAt: now}, nil
+		} else {
+			st.pendingWins++
 		}
-		st.pendingWins++
 		if st.pendingWins < s.policy.Confirmations {
 			return Decision{TargetID: targetID, NodeID: current.Node.ID, Previous: current.Node.ID, Score: current.Score.Value,
 				Reason: "candidate confirmation pending", CatalogGeneration: generation, DecidedAt: now}, nil
