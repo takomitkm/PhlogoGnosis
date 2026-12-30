@@ -3,9 +3,25 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 )
+
+// isFinite reports whether v is neither NaN nor ±Inf. It is the single numeric
+// legality primitive shared by the observation and passive-sample validators.
+func isFinite(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// confidenceWithinRange reports whether conf is a legal confidence fraction:
+// finite and within [0,1]. NaN slips past a bare `conf < 0 || conf > 1` range
+// check (both comparisons are false for NaN), so finiteness must be tested
+// first; a non-finite or out-of-range confidence is illegal evidence, never a
+// silently accepted default.
+func confidenceWithinRange(conf float64) bool {
+	return isFinite(conf) && conf >= 0 && conf <= 1
+}
 
 // Workload is a business traffic class used to choose a decision policy. The
 // built-in values are defaults, not a closed set: callers may register custom
@@ -239,8 +255,11 @@ func (o Observation) Validate() error {
 	if o.State == MetricZero && o.Value != nil && *o.Value != 0 {
 		return errors.New("domain: zero state requires a zero value")
 	}
-	if o.Confidence < 0 || o.Confidence > 1 {
-		return errors.New("domain: confidence must be within [0,1]")
+	if o.State.HasValue() && o.Value != nil && !isFinite(*o.Value) {
+		return fmt.Errorf("domain: observation %s value must be finite, got %v", o.Metric, *o.Value)
+	}
+	if !confidenceWithinRange(o.Confidence) {
+		return fmt.Errorf("domain: confidence %v must be finite and within [0,1]", o.Confidence)
 	}
 	if o.Timestamp.IsZero() {
 		return errors.New("domain: observation timestamp is required")
@@ -320,6 +339,9 @@ func (p PassiveSample) Validate() error {
 	}
 	if p.Source == "" {
 		return errors.New("domain: passive sample source is required")
+	}
+	if !isFinite(p.DownloadBPS) || !isFinite(p.UploadBPS) || !isFinite(p.AppRTTMs) || !isFinite(p.QUICLossRate) {
+		return errors.New("domain: passive sample values must be finite")
 	}
 	if p.DownloadBPS < 0 || p.UploadBPS < 0 || p.AppRTTMs < 0 || p.QUICLossRate < 0 {
 		return errors.New("domain: passive sample values must be non-negative")

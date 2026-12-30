@@ -278,7 +278,7 @@ type evaluated struct {
 	cand           PathCandidate
 	rank           []RankValue
 	metrics        map[string]RankValue
-	invalidMetrics map[string]bool // fresh samples existed but none was finite
+	invalidMetrics map[string]invalidEvidenceKind // fresh samples existed but none was usable (value/confidence reason)
 	confidence     float64
 	freshness      time.Duration
 	reasons        []string
@@ -349,7 +349,7 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 			continue
 		}
 		for _, key := range policy.RankKeys {
-			if rv := ev.metrics[key.Metric]; !rv.Present && !ev.invalidMetrics[key.Metric] {
+			if rv := ev.metrics[key.Metric]; !rv.Present && ev.invalidMetrics[key.Metric] == evidenceValid {
 				missingSet[key.Metric] = true
 			}
 		}
@@ -565,13 +565,13 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	}
 	for metric := range metrics {
 		agg := aggregationFor(metric, policy)
-		rv, invalid := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+		rv, invalid := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
 		ev.metrics[metric] = rv
-		if invalid && !rv.Present {
+		if invalid != evidenceValid && !rv.Present {
 			if ev.invalidMetrics == nil {
-				ev.invalidMetrics = map[string]bool{}
+				ev.invalidMetrics = map[string]invalidEvidenceKind{}
 			}
-			ev.invalidMetrics[metric] = true
+			ev.invalidMetrics[metric] = invalid
 		}
 		if c, ok := metricConfidence(cand, metric, now, maxAge); ok && c < ev.confidence {
 			ev.confidence = c
@@ -629,14 +629,20 @@ func (e *DecisionEngine) evaluate(cand PathCandidate, policy WorkloadPolicy, gen
 	return ev
 }
 
-// unusableReason distinguishes missing data from invalid non-finite data for
-// constraint failure messages. It is only called on failure paths so the
-// normal finite path does not allocate reason strings.
+// unusableReason distinguishes missing data, invalid non-finite values and illegal
+// confidence for constraint failure messages, so an illegal-confidence sample is
+// never mislabelled as missing data or as a non-finite value. When both invalid
+// kinds are present, the value reason leads. It is only called on failure paths so
+// the normal finite path does not allocate reason strings.
 func (ev *evaluated) unusableReason(metric string) string {
-	if ev.invalidMetrics[metric] {
+	switch k := ev.invalidMetrics[metric]; {
+	case k&evidenceNonFiniteValue != 0:
 		return "invalid non-finite metric: " + metric
+	case k&evidenceIllegalConfidence != 0:
+		return "invalid confidence for metric: " + metric
+	default:
+		return "missing metric " + metric
 	}
-	return "missing metric " + metric
 }
 
 func addReason(reasons *[]string, reason string) {
@@ -669,23 +675,51 @@ func aggregationFor(metric string, policy WorkloadPolicy) Aggregation {
 	return AggP50
 }
 
+// isLegalConfidence reports whether an observation confidence is legal evidence:
+// finite and within [0,1]. A bare range check is not enough — NaN makes both
+// comparisons false and would silently pass. This is the single criterion used by
+// aggregation, confidence folding, latest-sample selection and health outcomes, so
+// a value sample that fails it cannot act as numeric decision evidence in one
+// place while being skipped in another.
+func isLegalConfidence(conf float64) bool {
+	return isFiniteMetric(conf) && conf >= 0 && conf <= 1
+}
+
+// invalidEvidenceKind classifies why fresh value-carrying samples of a metric were
+// not usable as decision numeric evidence. The kinds are reported separately so an
+// illegal-confidence sample is never mislabelled as missing data or as a non-finite
+// value.
+type invalidEvidenceKind uint8
+
+const (
+	evidenceValid             invalidEvidenceKind = 0
+	evidenceNonFiniteValue    invalidEvidenceKind = 1 << 0
+	evidenceIllegalConfidence invalidEvidenceKind = 1 << 1
+)
+
 // aggregateMetric summarizes a fresh metric series. Missing data is Unknown, not
 // zero; a measured zero stays a measured value.
 func aggregateMetric(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) RankValue {
-	rv, _ := aggregateMetricDetail(cand, metric, agg, now, maxAge)
+	rv, _ := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
 	return rv
 }
 
 // aggregateMetricDetail is aggregateMetric plus an invalid-sample flag. Only
-// fresh, finite samples participate in aggregation (including AggLatest); a
-// fresh sample carrying NaN/+Inf/-Inf is ignored and never becomes a present
-// value or a zero. When at least one fresh value sample existed but no usable
-// aggregate could be produced, the returned RankValue stays Present=false and
-// invalid is true so callers can distinguish invalid data from missing data.
+// fresh, finite samples with legal confidence participate in aggregation
+// (including AggLatest); a fresh sample carrying NaN/+Inf/-Inf is ignored and
+// never becomes a present value or a zero. When at least one fresh value sample
+// existed but no usable aggregate could be produced, the returned RankValue
+// stays Present=false and invalid is true so callers can distinguish invalid
+// data from missing data.
 func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) (RankValue, bool) {
+	rv, kind := aggregateMetricEvidence(cand, metric, agg, now, maxAge)
+	return rv, kind != evidenceValid
+}
+
+func aggregateMetricEvidence(cand PathCandidate, metric string, agg Aggregation, now time.Time, maxAge time.Duration) (RankValue, invalidEvidenceKind) {
 	rv := RankValue{Metric: metric, Aggregation: agg, State: domain.MetricUnknown}
 	if cand.Series == nil {
-		return rv, false
+		return rv, evidenceValid
 	}
 	series := cand.Series[metric]
 	values := make([]float64, 0, len(series))
@@ -694,7 +728,7 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 	hasLatest := false
 	var nonValueState domain.MetricState
 	var nonValueAt time.Time
-	invalid := false
+	var invalid invalidEvidenceKind
 	for _, o := range series {
 		if !o.IsFresh(now, maxAge) {
 			continue
@@ -702,7 +736,11 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 		if o.State.HasValue() && o.Value != nil {
 			v := *o.Value
 			if !isFiniteMetric(v) {
-				invalid = true
+				invalid |= evidenceNonFiniteValue
+				continue
+			}
+			if !isLegalConfidence(o.Confidence) {
+				invalid |= evidenceIllegalConfidence
 				continue
 			}
 			values = append(values, v)
@@ -732,7 +770,7 @@ func aggregateMetricDetail(cand PathCandidate, metric string, agg Aggregation, n
 	if !isFiniteMetric(value) {
 		// Finite inputs can still overflow during aggregation (for example Mean
 		// of two MaxFloat64 values). Treat the result as unusable, never present.
-		return rv, true
+		return rv, invalid | evidenceNonFiniteValue
 	}
 	rv.Present = true
 	rv.State = domain.MetricMeasured
@@ -781,7 +819,7 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
 			continue
 		}
-		if !isFiniteMetric(o.Confidence) {
+		if !isLegalConfidence(o.Confidence) {
 			continue
 		}
 		if !found || o.Confidence < minConfidence {
@@ -793,13 +831,17 @@ func metricConfidence(cand PathCandidate, metric string, now time.Time, maxAge t
 }
 
 // latestUsableObservation returns the newest fresh observation for metric whose
-// state carries a finite value. Stale samples and non-finite values are ignored;
-// earlier fresh finite samples remain candidates.
+// state carries a finite value with legal confidence. Stale samples, non-finite
+// values and illegal confidences are ignored; earlier fresh valid samples remain
+// candidates.
 func latestUsableObservation(cand PathCandidate, metric string, now time.Time, maxAge time.Duration) (domain.Observation, bool) {
 	var newest domain.Observation
 	found := false
 	for _, o := range cand.Series[metric] {
 		if !o.IsFresh(now, maxAge) || !o.State.HasValue() || o.Value == nil || !isFiniteMetric(*o.Value) {
+			continue
+		}
+		if !isLegalConfidence(o.Confidence) {
 			continue
 		}
 		if !found || o.Timestamp.After(newest.Timestamp) {
@@ -818,7 +860,9 @@ func outcome(cand PathCandidate, now time.Time, maxAge time.Duration) (failed bo
 		return *o.Value >= 1, true, o.Timestamp
 	}
 	// Fallback: newest fresh observation that can serve as health evidence.
-	// Non-finite values never count as successful measurements.
+	// A non-finite value, or a finite value with illegal confidence, never counts
+	// as a successful measurement. MetricFailed carries no numeric value and keeps
+	// its existing failure semantics.
 	var newest domain.Observation
 	found := false
 	for _, series := range cand.Series {
@@ -826,7 +870,8 @@ func outcome(cand PathCandidate, now time.Time, maxAge time.Duration) (failed bo
 			if !o.IsFresh(now, maxAge) {
 				continue
 			}
-			usable := o.State == domain.MetricFailed || (o.State.HasValue() && o.Value != nil && isFiniteMetric(*o.Value))
+			usable := o.State == domain.MetricFailed ||
+				(o.State.HasValue() && o.Value != nil && isFiniteMetric(*o.Value) && isLegalConfidence(o.Confidence))
 			if !usable {
 				continue
 			}
