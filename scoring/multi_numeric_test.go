@@ -25,7 +25,150 @@ import (
 //   F6 valid finite extreme values (full-range finite bounds, extreme weights)
 //      stay valid and keep their exact ratio;
 //   F7 existing finite-normal semantics, ordering and zero/negative weight
-//      disabling are unchanged (guard tests).
+//      disabling are unchanged (guard tests);
+//   F8 the range→[0,1] mapping has one implementation in this package, the
+//      public Normalize: ComputeMulti must not keep a private copy, so every
+//      validated (raw, Min, Max) must yield the same position Normalize does
+//      (inverted for lower-is-better, then clamped fail-closed). A private
+//      re-implementation that drifts from Normalize — such as one that rescales
+//      a spanning range Normalize leaves collapsed — turns this red;
+//   F9 the weight rescale must be driven by the actual accumulated weight sum,
+//      not by a bound on the largest weight: MaxFloat64/3 taken three times is
+//      below every such bound yet its sum overflows, while MaxFloat64/2 (twice)
+//      and MaxFloat64/4 (four times) divide exactly and stay on the direct path.
+
+func TestComputeMultiPositionMatchesPublicNormalize(t *testing.T) {
+	// F8: ComputeMulti keeps no range->[0,1] mapping of its own; every validated
+	// (raw, Min, Max) must yield exactly the position the public Normalize
+	// gives, inverted for lower-is-better metrics and then clamped fail-closed
+	// by clamp01. Reading the oracle from Normalize (instead of pinning
+	// constants) keeps this green whatever the public Normalize contract audit
+	// settles on for a spanning range, while a private copy that drifts from
+	// Normalize turns it red (the removed normalizedPosition rescaled a
+	// spanning range that baseline Normalize leaves collapsed).
+	now := time.Unix(1700000000, 0).UTC()
+	max := math.MaxFloat64
+	ranges := []struct {
+		name   string
+		lo, hi float64
+		values []float64
+	}{
+		{"ordinary", 0, 100, []float64{-10, 0, 25, 50, 100, 250}},
+		{"extreme finite", 0, max, []float64{0, max / 4, max / 2, max}},
+		{"spanning symmetric", -max, max, []float64{-max, -max / 2, 0, max / 2, max}},
+		{"spanning asymmetric low", -max, max / 2, []float64{-max, -max / 2, 0, max / 2, max}},
+		{"spanning asymmetric high", -max / 2, max, []float64{-max, -max / 2, 0, max / 2, max}},
+		{"subnormal span", 0, math.SmallestNonzeroFloat64, []float64{0, math.SmallestNonzeroFloat64}},
+	}
+	for _, r := range ranges {
+		for _, value := range r.values {
+			for _, lower := range []bool{false, true} {
+				name := fmt.Sprintf("%s/%g/lower=%v", r.name, value, lower)
+				t.Run(name, func(t *testing.T) {
+					score := ComputeMulti(
+						map[string][]MetricSample{"x": {{Value: value, Valid: true, Timestamp: now}}},
+						now,
+						MultiConfig{
+							Weights:        map[string]float64{"x": 1},
+							Ranges:         map[string]MetricRange{"x": {Min: r.lo, Max: r.hi}},
+							HigherIsBetter: map[string]bool{"x": !lower},
+							MinSamples:     1,
+						},
+					)
+					assertFiniteAndJSON(t, score)
+					if len(score.Invalid) != 0 {
+						t.Fatalf("Invalid = %v, want none (valid finite range)", score.Invalid)
+					}
+					c := componentByMetric(t, score, "x")
+					if !c.Valid {
+						t.Fatalf("component must stay valid: %+v", c)
+					}
+					want := Normalize(value, r.lo, r.hi)
+					if lower {
+						want = 1 - want
+					}
+					want = clamp01(want)
+					if c.Normalized < 0 || c.Normalized > 1 {
+						t.Fatalf("Normalized = %.17g, want within [0,1]", c.Normalized)
+					}
+					if c.Normalized != want {
+						t.Fatalf("Normalized = %.17g, want %.17g (= clamp01(flip(Normalize(raw, Min, Max))))", c.Normalized, want)
+					}
+					if score.Value != want {
+						t.Fatalf("Value = %.17g, want %.17g", score.Value, want)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestComputeMultiEqualSplitWeightsKeepRatio(t *testing.T) {
+	// F9: MaxFloat64/3 taken three times never exceeds any bound on the largest
+	// weight (the first-pass "largest > MaxFloat64/len" pre-check stays false),
+	// yet the running sum overflows and the aggregate silently dropped to 0.
+	// Assert the real ratio, not just finiteness. MaxFloat64/2 (twice) and
+	// MaxFloat64/4 (four times) divide exactly, so their sums stay finite: those
+	// two are guard cases that stay green on the baseline.
+	now := time.Unix(1700000000, 0).UTC()
+	max := math.MaxFloat64
+	cases := []struct {
+		name      string
+		weights   map[string]float64
+		values    map[string]float64
+		wantValue float64
+	}{
+		{
+			name:    "three at MaxFloat64/3",
+			weights: map[string]float64{"a": max / 3, "b": max / 3, "c": max / 3},
+			values:  map[string]float64{"a": 100, "b": 50, "c": 0},
+			// (1 + 0.5 + 0) / 3
+			wantValue: 0.5,
+		},
+		{
+			name:      "three at MaxFloat64/3 skewed low",
+			weights:   map[string]float64{"a": max / 3, "b": max / 3, "c": max / 3},
+			values:    map[string]float64{"a": 0, "b": 0, "c": 100},
+			wantValue: 1.0 / 3.0,
+		},
+		{
+			name:      "two at MaxFloat64/2",
+			weights:   map[string]float64{"a": max / 2, "b": max / 2},
+			values:    map[string]float64{"a": 100, "b": 0},
+			wantValue: 0.5,
+		},
+		{
+			name:      "four at MaxFloat64/4",
+			weights:   map[string]float64{"a": max / 4, "b": max / 4, "c": max / 4, "d": max / 4},
+			values:    map[string]float64{"a": 100, "b": 75, "c": 50, "d": 25},
+			wantValue: 0.625,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ranges := make(map[string]MetricRange, len(tc.weights))
+			for m := range tc.weights {
+				ranges[m] = MetricRange{Min: 0, Max: 100}
+			}
+			samples := make(map[string][]MetricSample, len(tc.weights))
+			for m, v := range tc.values {
+				samples[m] = []MetricSample{{Value: v, Valid: true, Timestamp: now}}
+			}
+			score := ComputeMulti(samples, now, MultiConfig{
+				Weights:    tc.weights,
+				Ranges:     ranges,
+				MinSamples: 1,
+			})
+			assertFiniteAndJSON(t, score)
+			if len(score.Invalid) != 0 {
+				t.Fatalf("Invalid = %v, want none", score.Invalid)
+			}
+			if math.Abs(score.Value-tc.wantValue) > 1e-12 {
+				t.Fatalf("Value = %.17g, want %.17g", score.Value, tc.wantValue)
+			}
+		})
+	}
+}
 
 func TestComputeMultiNonFiniteWeightRejectedWithoutPollution(t *testing.T) {
 	now := time.Unix(1700000000, 0).UTC()

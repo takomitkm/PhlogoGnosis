@@ -47,14 +47,26 @@ type MultiScore struct {
 	SampleCount int
 }
 
+// contribution is one metric's share of the weighted average.
+type contribution struct {
+	normalized      float64
+	effectiveWeight float64
+}
+
 // ComputeMulti computes a weighted score. Missing metrics are excluded from both
 // numerator and denominator; invalid samples are not treated as zero.
 //
 // Non-finite weights, invalid ranges and unrepresentable aggregates are rejected
 // into Invalid with a reason on their Component instead of producing NaN/±Inf.
-// When the sum of finite effective weights overflows, all effective weights are
-// rescaled by the largest one so the weighted average keeps their relative
-// proportions. Valid finite inputs keep their existing semantics and ordering.
+// A validated (raw, Min, Max) triple takes its range position from the public
+// Normalize — the single range→[0,1] implementation in this package; this
+// function keeps no copy of its own. A lower-is-better metric uses 1 minus that
+// position, and clamp01 keeps the emitted value in [0,1] (a NaN position
+// becomes 0, fail-closed). If the sum of finite effective weights overflows
+// while it is being accumulated, every weight is divided by the largest one and
+// the ratio is recomputed; that rescaling keeps relative proportions as far as
+// float64 rounding allows but never invents a value outside [0,1]. Valid finite
+// inputs keep their existing semantics and ordering.
 func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiConfig) MultiScore {
 	result := MultiScore{}
 	metrics := make([]string, 0, len(cfg.Weights))
@@ -62,12 +74,7 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 		metrics = append(metrics, metric)
 	}
 	sort.Strings(metrics)
-	type contribution struct {
-		normalized      float64
-		effectiveWeight float64
-	}
 	contributions := make([]contribution, 0, len(metrics))
-	maxEffectiveWeight := 0.0
 	for _, metric := range metrics {
 		weight := cfg.Weights[metric]
 		if math.IsNaN(weight) || math.IsInf(weight, 0) {
@@ -75,7 +82,7 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 			result.Components = append(result.Components, Component{Metric: metric, Weight: 0, Reason: "non-finite weight"})
 			continue
 		}
-		if weight == 0 || weight < 0 {
+		if weight <= 0 {
 			continue
 		}
 		rawSamples, present := samples[metric]
@@ -103,13 +110,13 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 				// be mistaken for a valid raw value.
 				continue
 			}
-			contribution := sample.Value * freshness
-			if !isFiniteFloat(contribution) || !isFiniteFloat(valueSum+contribution) || !isFiniteFloat(freshnessSum+freshness) {
+			weighted := sample.Value * freshness
+			if !isFiniteFloat(weighted) || !isFiniteFloat(valueSum+weighted) || !isFiniteFloat(freshnessSum+freshness) {
 				// Finite inputs can still overflow during accumulation.
 				overflowed = true
 				break
 			}
-			valueSum += contribution
+			valueSum += weighted
 			freshnessSum += freshness
 			validCount++
 		}
@@ -135,7 +142,7 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 			result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Weight: 0, Reason: "missing range"})
 			continue
 		}
-		normalized := (raw - rng.Min) / (rng.Max - rng.Min)
+		normalized := Normalize(raw, rng.Min, rng.Max)
 		if higher, ok := cfg.HigherIsBetter[metric]; ok && !higher {
 			normalized = 1 - normalized
 		}
@@ -147,29 +154,54 @@ func ComputeMulti(samples map[string][]MetricSample, now time.Time, cfg MultiCon
 			continue
 		}
 		contributions = append(contributions, contribution{normalized: normalized, effectiveWeight: effectiveWeight})
-		if effectiveWeight > maxEffectiveWeight {
-			maxEffectiveWeight = effectiveWeight
-		}
 		result.Components = append(result.Components, Component{Metric: metric, Raw: raw, Normalized: normalized, Weight: effectiveWeight, Valid: true})
 	}
 	if len(contributions) > 0 {
-		var weightedSum, weightSum float64
-		scale := 1.0
-		if maxEffectiveWeight > 0 && maxEffectiveWeight > math.MaxFloat64/float64(len(contributions)) {
-			// Direct summation would overflow; scaling by the largest weight
-			// preserves every relative proportion exactly.
-			scale = maxEffectiveWeight
-		}
-		for _, c := range contributions {
-			ew := c.effectiveWeight / scale
-			weightedSum += c.normalized * ew
-			weightSum += ew
-		}
-		if weightSum > 0 && isFiniteFloat(weightedSum) && isFiniteFloat(weightSum) {
-			result.Value = weightedSum / weightSum
-		}
+		result.Value = weightedRatio(contributions)
 	}
 	return result
+}
+
+// weightedRatio returns sum(normalized*weight)/sum(weight) for a non-empty list
+// of contributions. Huge finite weights can overflow the running sums, so the
+// accumulation is watched: on overflow every weight is divided by the largest
+// one and the ratio is recomputed. Rescaling keeps the weights ordered but not
+// necessarily proportional — an extreme ratio between two weights can round the
+// smaller one away — and if even the recomputed sums are unusable the score
+// stays 0 rather than emitting a non-finite value.
+func weightedRatio(contributions []contribution) float64 {
+	if value, ok := accumulateWeighted(contributions, 1); ok {
+		return value
+	}
+	scale := 0.0
+	for _, c := range contributions {
+		if c.effectiveWeight > scale {
+			scale = c.effectiveWeight
+		}
+	}
+	if value, ok := accumulateWeighted(contributions, scale); ok {
+		return value
+	}
+	return 0
+}
+
+// accumulateWeighted sums normalized*weight and weight, each weight divided by
+// scale, and reports whether both sums stayed finite and usable.
+func accumulateWeighted(contributions []contribution, scale float64) (float64, bool) {
+	var weightedSum, weightSum float64
+	for _, c := range contributions {
+		ew := c.effectiveWeight / scale
+		numer := c.normalized * ew
+		if !isFiniteFloat(numer) || !isFiniteFloat(weightedSum+numer) || !isFiniteFloat(weightSum+ew) {
+			return 0, false
+		}
+		weightedSum += numer
+		weightSum += ew
+	}
+	if weightSum <= 0 || !isFiniteFloat(weightedSum) {
+		return 0, false
+	}
+	return weightedSum / weightSum, true
 }
 
 func isFiniteFloat(v float64) bool {
