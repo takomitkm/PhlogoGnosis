@@ -391,8 +391,8 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 		rec.DecisionValidUntil = now.Add(decisionTTL(policy, e.cfg))
 
 		// Build the exploration output once. The existing cold-start output limit
-		// rule (topN) is kept untouched; a retained current must be present
-		// within it to be selectable.
+		// rule (topN) is kept untouched; a retained current outside that window
+		// is reconstructed with its actual confidence and Weight = 0.
 		var explorationPaths []RankedPath
 		if len(exploration) > 0 {
 			explorationPaths = rankedPaths(exploration, policy, e.topN())
@@ -407,7 +407,7 @@ func (e *DecisionEngine) decideWithPareto(targetID string, workload domain.Workl
 		// appears in Excluded would push a proven-bad path onto the host.
 		// rec.Previous already holds that dropped current from above.
 		if st.current != "" {
-			if retained := findRanked(explorationPaths, st.current); retained != nil {
+			if retained := currentRanked(exploration, explorationPaths, st.current); retained != nil {
 				rec.Exploration = explorationPaths
 				rec.Selected = retained
 				rec.Provisional = true
