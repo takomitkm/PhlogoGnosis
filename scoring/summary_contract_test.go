@@ -192,6 +192,17 @@ func TestNormalizeDocumentedExamples(t *testing.T) {
 	if got := Normalize(1, 5, 5); got != 0 {
 		t.Fatalf("Normalize(1, 5, 5) = %v, want 0 for an empty range", got)
 	}
+	// The 0 for an empty range must come from the range guard itself, not from
+	// Clamp01 absorbing the ratio: for v < min the ratio is -Inf and clamps to
+	// 0 even once the guard is weakened to max < min, so also pin v == min
+	// (0/0 is NaN, which Clamp01 keeps) and v > min (+Inf, which Clamp01
+	// clamps to 1).
+	if got := Normalize(5, 5, 5); got != 0 {
+		t.Fatalf("Normalize(5, 5, 5) = %v, want 0 for an empty range", got)
+	}
+	if got := Normalize(6, 5, 5); got != 0 {
+		t.Fatalf("Normalize(6, 5, 5) = %v, want 0 for an empty range", got)
+	}
 	if got := Normalize(1, 100, 0); got != 0 {
 		t.Fatalf("Normalize(1, 100, 0) = %v, want 0 for a reversed range", got)
 	}

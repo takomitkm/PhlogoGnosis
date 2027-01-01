@@ -257,8 +257,11 @@ func TestSortEvaluatedFiniteOrderUnchanged(t *testing.T) {
 	for i := range items {
 		av := rv("a", float64(rng.Intn(5)), true)
 		bv := rv("b", float64(rng.Intn(5)), true)
+		// Path IDs deliberately run against the slice order (descending): within
+		// a rank tie the expected order is ascending Path.ID, so a stable sort
+		// that drops the explicit tie-break keeps the input order and is caught.
 		items[i] = evaluated{
-			cand:    PathCandidate{Path: domain.PathInstance{ID: domain.PathID("id-" + string(rune('a'+i)))}},
+			cand:    PathCandidate{Path: domain.PathInstance{ID: domain.PathID("id-" + string(rune('a'+len(items)-1-i)))}},
 			metrics: map[string]RankValue{"a": av, "b": bv},
 			rank:    []RankValue{av, bv},
 		}
@@ -1544,27 +1547,39 @@ func TestPolicyFallbackToInvalidConfigRejected(t *testing.T) {
 func TestFiniteConfigBehaviorUnchanged(t *testing.T) {
 	base := time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)
 	now := base
-	eng := engineWithNow(base, func(c *DecisionConfig) {
-		c.MinConfidence = 0
-		c.SwitchMargin = 0
-		c.MinDwell = 0
-		c.Cooldown = 0
-		c.Confirmations = 1
-	})
-	eng.cfg.Now = func() time.Time { return now }
-	a := NewPathCandidate(testPath(t, "fin-a.example", ""))
-	b := NewPathCandidate(testPath(t, "fin-b.example", ""))
-	addMetric(&a, MetricRTTp50, 100, now)
-	addMetric(&a, MetricLossRate, 0.001, now)
-	addMetric(&a, MetricRTTp95, 110, now)
-	addMetric(&a, MetricJitter, 2, now)
-	addMetric(&b, MetricRTTp50, 99.9, now) // marginally better than a
-	addMetric(&b, MetricLossRate, 0.001, now)
-	addMetric(&b, MetricRTTp95, 110, now)
-	addMetric(&b, MetricJitter, 2, now)
-	rec, err := eng.Decide("t", domain.WorkloadGeneralVPN, 1, []PathCandidate{b, a})
+	// A policy MinConfidence of 0 falls back to cfg.MinConfidence, so the zero
+	// gate is the effective gate only because this policy does not pin its own
+	// value: the built-in general-vpn policy pins 0.3 and would override it.
+	policy := WorkloadPolicy{
+		ID: "finite-zero", Workload: numericWorkload, TopN: 3,
+		MaxAge: time.Minute, MinConfidence: 0, DecisionTTL: 30 * time.Second,
+		RankKeys: []RankKey{{Metric: MetricRTTp50, Direction: LowerIsBetter, Aggregation: AggP50}},
+	}
+	cfg := DefaultDecisionConfig()
+	cfg.Now = func() time.Time { return now }
+	cfg.MinConfidence = 0
+	cfg.SwitchMargin = 0
+	cfg.MinDwell = 0
+	cfg.Cooldown = 0
+	cfg.Confirmations = 1
+	eng, err := NewDecisionEngineChecked(numericRegistry(t, policy), cfg)
 	if err != nil {
 		t.Fatal(err)
+	}
+	a := NewPathCandidate(testPath(t, "fin-a.example", ""))
+	b := NewPathCandidate(testPath(t, "fin-b.example", ""))
+	addMetricConf(&a, MetricRTTp50, 100, 0, now)  // legal zero confidence must pass the zero gate
+	addMetricConf(&b, MetricRTTp50, 99.9, 0, now) // marginally better than a
+	// Round 1 establishes a as the current path; round 2 exercises the switch-margin branch.
+	if _, err := eng.Decide("t", numericWorkload, 1, []PathCandidate{a}); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := eng.Decide("t", numericWorkload, 1, []PathCandidate{b, a})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Provisional || !rec.Switched {
+		t.Fatalf("margin 0 / gate 0 must switch to the better candidate as a verified selection: %+v", rec)
 	}
 	if rec.Selected == nil || rec.Selected.Path.ID != b.Path.ID {
 		t.Fatalf("margin 0 must accept the better candidate immediately: %+v", rec)
