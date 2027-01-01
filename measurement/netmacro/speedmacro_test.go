@@ -502,7 +502,12 @@ func TestSpeedMacroGuardFailureUsesRegistryKey(t *testing.T) {
 
 func speedResponseReader(t *testing.T, body string) string {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Read the request body to completion before answering. The upload subtest
+		// sends a body; answering early lets the connection close while the client
+		// is still writing, so how much of the error page has arrived by the time it
+		// drains would depend on timing.
+		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Length", fmt.Sprint(len(body)))
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte(body))
